@@ -1,19 +1,86 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Play, Share2, Star, Calendar, Film, Clock } from "lucide-react";
+import { ArrowLeft, Play, Share2, Star, Calendar, Film, Clock, Check } from "lucide-react";
 import { motion } from "framer-motion";
 import MainLayout from "@/components/MainLayout";
 import { Button } from "@/components/ui/button";
 import ContentRow from "@/components/ContentRow";
 import { useMovie, useMovies } from "@/hooks/useMovies";
+import { useContinueWatching } from "@/hooks/useContinueWatching";
+import { toast } from "sonner";
 
 const MovieDetails = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { movie, loading } = useMovie(id || "");
   const { movies } = useMovies();
+  const { saveProgress, getProgress } = useContinueWatching();
   const [isPlaying, setIsPlaying] = useState(false);
   const [showFullDescription, setShowFullDescription] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  const savedProgress = getProgress(id || "");
+
+  // Save progress periodically
+  useEffect(() => {
+    if (!isPlaying || !videoRef.current || !movie) return;
+
+    const video = videoRef.current;
+    
+    const handleTimeUpdate = () => {
+      if (video.duration > 0) {
+        saveProgress(
+          movie.id,
+          movie.title,
+          movie.poster,
+          movie.backdrop,
+          video.currentTime,
+          video.duration,
+          movie.isSeries
+        );
+      }
+    };
+
+    // Save every 10 seconds
+    const interval = setInterval(() => {
+      if (!video.paused) {
+        handleTimeUpdate();
+      }
+    }, 10000);
+
+    video.addEventListener("pause", handleTimeUpdate);
+    video.addEventListener("ended", handleTimeUpdate);
+
+    return () => {
+      clearInterval(interval);
+      video.removeEventListener("pause", handleTimeUpdate);
+      video.removeEventListener("ended", handleTimeUpdate);
+    };
+  }, [isPlaying, movie, saveProgress]);
+
+  // Resume from saved position
+  useEffect(() => {
+    if (isPlaying && videoRef.current && savedProgress) {
+      videoRef.current.currentTime = savedProgress.currentTime;
+    }
+  }, [isPlaying, savedProgress]);
+
+  const handleShare = async () => {
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: movie?.title,
+          text: `Watch ${movie?.title} on MUNOWATCH+`,
+          url: window.location.href,
+        });
+      } catch (err) {
+        // User cancelled
+      }
+    } else {
+      navigator.clipboard.writeText(window.location.href);
+      toast.success("Link copied to clipboard!");
+    }
+  };
 
   if (loading) {
     return (
@@ -47,6 +114,13 @@ const MovieDetails = () => {
     .filter(m => m.id !== movie.id && m.genre === movie.genre)
     .slice(0, 10);
 
+  // Truncate description for display
+  const maxDescLength = 200;
+  const isLongDescription = (movie.description?.length || 0) > maxDescLength;
+  const displayDescription = showFullDescription 
+    ? movie.description 
+    : movie.description?.slice(0, maxDescLength) + (isLongDescription ? "..." : "");
+
   return (
     <MainLayout showBottomNav={false}>
       <div className="min-h-screen">
@@ -63,6 +137,7 @@ const MovieDetails = () => {
           {isPlaying && movie.streamUrl ? (
             <div className="w-full h-full bg-black">
               <video
+                ref={videoRef}
                 src={movie.streamUrl}
                 controls
                 autoPlay
@@ -91,6 +166,26 @@ const MovieDetails = () => {
                   <Play className="w-8 h-8 text-primary-foreground fill-current ml-1" />
                 </motion.div>
               </button>
+
+              {/* Resume Badge */}
+              {savedProgress && savedProgress.progress > 0 && (
+                <div className="absolute bottom-4 left-4 right-4">
+                  <div className="bg-background/80 backdrop-blur-sm rounded-lg p-3">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-sm text-muted-foreground">
+                        Resume at {Math.floor(savedProgress.currentTime / 60)}:{String(Math.floor(savedProgress.currentTime % 60)).padStart(2, '0')}
+                      </span>
+                      <span className="text-xs text-primary">{savedProgress.progress}%</span>
+                    </div>
+                    <div className="h-1 bg-muted rounded-full overflow-hidden">
+                      <div 
+                        className="h-full bg-primary transition-all"
+                        style={{ width: `${savedProgress.progress}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
             </>
           )}
         </div>
@@ -147,25 +242,29 @@ const MovieDetails = () => {
                 onClick={() => setIsPlaying(true)}
               >
                 <Play className="w-5 h-5 fill-current" />
-                Play Now
+                {savedProgress && savedProgress.progress > 0 ? "Resume" : "Play Now"}
               </Button>
-              <Button variant="outline" size="icon" className="w-12 h-12">
+              <Button variant="outline" size="icon" className="w-12 h-12" onClick={handleShare}>
                 <Share2 className="w-5 h-5" />
               </Button>
             </div>
 
             {/* Description */}
             {movie.description && (
-              <div className="mb-6">
-                <p className={`text-muted-foreground text-sm leading-relaxed ${!showFullDescription ? "line-clamp-3" : ""}`}>
-                  {movie.description}
+              <div className="mb-6 p-4 bg-muted/50 rounded-xl">
+                <h3 className="text-sm font-semibold text-foreground mb-2 flex items-center gap-2">
+                  <Film className="w-4 h-4 text-primary" />
+                  Synopsis
+                </h3>
+                <p className="text-muted-foreground text-sm leading-relaxed">
+                  {displayDescription}
                 </p>
-                {movie.description.length > 150 && (
+                {isLongDescription && (
                   <button
                     onClick={() => setShowFullDescription(!showFullDescription)}
-                    className="text-primary text-sm font-medium mt-1"
+                    className="text-primary text-sm font-medium mt-2 flex items-center gap-1"
                   >
-                    {showFullDescription ? "Show Less" : "Show More"}
+                    {showFullDescription ? "Show Less" : "Read More"}
                   </button>
                 )}
               </div>
