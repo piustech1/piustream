@@ -12,10 +12,6 @@ import Notifications from "./pages/Notifications";
 import Trending from "./pages/Trending";
 import MovieRequest from "./pages/MovieRequest";
 import Admin from "./pages/Admin";
-import Search from "./pages/Search";
-import Settings from "./pages/Settings";
-import Category from "./pages/Category";
-import AdultZone from "./pages/AdultZone";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -36,10 +32,6 @@ const App = () => (
             <Route path="/trending" element={<Trending />} />
             <Route path="/request" element={<MovieRequest />} />
             <Route path="/admin" element={<Admin />} />
-            <Route path="/search" element={<Search />} />
-            <Route path="/settings" element={<Settings />} />
-            <Route path="/category/:category" element={<Category />} />
-            <Route path="/adult" element={<AdultZone />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>

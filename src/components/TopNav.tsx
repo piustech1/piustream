@@ -1,4 +1,4 @@
-import { Search, Film, Bell, Lock } from "lucide-react";
+import { Search, Film, Menu, X } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
@@ -29,21 +29,17 @@ const TopNav = () => {
         </Link>
 
         {/* Right Actions */}
-        <div className="flex items-center gap-2">
-          {/* Search */}
+        <div className="flex items-center gap-3">
+          {/* Search Toggle */}
           <button
-            onClick={() => navigate("/search")}
+            onClick={() => setSearchOpen(!searchOpen)}
             className="p-2 rounded-full hover:bg-muted transition-colors"
           >
-            <Search className="w-5 h-5 text-foreground" />
-          </button>
-
-          {/* Notifications */}
-          <button
-            onClick={() => navigate("/notifications")}
-            className="p-2 rounded-full hover:bg-muted transition-colors"
-          >
-            <Bell className="w-5 h-5 text-foreground" />
+            {searchOpen ? (
+              <X className="w-5 h-5 text-foreground" />
+            ) : (
+              <Search className="w-5 h-5 text-foreground" />
+            )}
           </button>
 
           {/* Movie Request */}
@@ -53,16 +49,33 @@ const TopNav = () => {
           >
             <Film className="w-5 h-5 text-foreground" />
           </button>
-
-          {/* Adult Zone */}
-          <button
-            onClick={() => navigate("/adult")}
-            className="p-2 rounded-full hover:bg-muted transition-colors relative"
-          >
-            <Lock className="w-5 h-5 text-red-400" />
-          </button>
         </div>
       </div>
+
+      {/* Search Bar */}
+      <AnimatePresence>
+        {searchOpen && (
+          <motion.form
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            onSubmit={handleSearch}
+            className="px-4 pb-3 overflow-hidden"
+          >
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search movies, series..."
+                autoFocus
+                className="w-full pl-10 pr-4 py-2.5 bg-muted rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+              />
+            </div>
+          </motion.form>
+        )}
+      </AnimatePresence>
     </header>
   );
 };
