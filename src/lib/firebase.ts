@@ -1,0 +1,18 @@
+import { initializeApp } from "firebase/app";
+import { getAuth } from "firebase/auth";
+import { getDatabase } from "firebase/database";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyA9or1K0pHEqVvruDQKc14cJ4clyAcv5uo",
+  authDomain: "munnowatchprime.firebaseapp.com",
+  databaseURL: "https://munnowatchprime-default-rtdb.firebaseio.com",
+  projectId: "munnowatchprime",
+  storageBucket: "munnowatchprime.appspot.com",
+  messagingSenderId: "801919227631",
+  appId: "1:801919227631:web:aba213143c0607153a6d1a"
+};
+
+const app = initializeApp(firebaseConfig);
+export const auth = getAuth(app);
+export const database = getDatabase(app);
+export default app;
