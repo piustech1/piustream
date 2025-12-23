@@ -1,0 +1,221 @@
+import { useState } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import { ArrowLeft, Play, Share2, Star, Calendar, Film, Clock } from "lucide-react";
+import { motion } from "framer-motion";
+import MainLayout from "@/components/MainLayout";
+import { Button } from "@/components/ui/button";
+import ContentRow from "@/components/ContentRow";
+import { useMovie, useMovies } from "@/hooks/useMovies";
+
+const MovieDetails = () => {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const { movie, loading } = useMovie(id || "");
+  const { movies } = useMovies();
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [showFullDescription, setShowFullDescription] = useState(false);
+
+  if (loading) {
+    return (
+      <MainLayout showBottomNav={false}>
+        <div className="min-h-screen bg-background">
+          <div className="h-[50vh] shimmer" />
+          <div className="p-4 space-y-4">
+            <div className="h-8 w-2/3 shimmer rounded" />
+            <div className="h-4 w-1/2 shimmer rounded" />
+            <div className="h-20 shimmer rounded" />
+          </div>
+        </div>
+      </MainLayout>
+    );
+  }
+
+  if (!movie) {
+    return (
+      <MainLayout showBottomNav={false}>
+        <div className="min-h-screen flex items-center justify-center">
+          <div className="text-center">
+            <h2 className="text-xl font-bold text-foreground mb-2">Movie Not Found</h2>
+            <Button onClick={() => navigate("/")}>Go Home</Button>
+          </div>
+        </div>
+      </MainLayout>
+    );
+  }
+
+  const similarMovies = movies
+    .filter(m => m.id !== movie.id && m.genre === movie.genre)
+    .slice(0, 10);
+
+  return (
+    <MainLayout showBottomNav={false}>
+      <div className="min-h-screen">
+        {/* Back Button */}
+        <button
+          onClick={() => navigate(-1)}
+          className="fixed top-4 left-4 z-50 p-2 rounded-full bg-background/50 backdrop-blur-sm hover:bg-background/80 transition-colors"
+        >
+          <ArrowLeft className="w-5 h-5 text-foreground" />
+        </button>
+
+        {/* Video Player or Backdrop */}
+        <div className="relative h-[50vh] md:h-[60vh]">
+          {isPlaying && movie.streamUrl ? (
+            <div className="w-full h-full bg-black">
+              <video
+                src={movie.streamUrl}
+                controls
+                autoPlay
+                className="w-full h-full"
+              />
+            </div>
+          ) : (
+            <>
+              <img
+                src={movie.backdrop || movie.poster}
+                alt={movie.title}
+                className="w-full h-full object-cover"
+              />
+              <div className="absolute inset-0 gradient-overlay" />
+              
+              {/* Play Button Overlay */}
+              <button
+                onClick={() => setIsPlaying(true)}
+                className="absolute inset-0 flex items-center justify-center"
+              >
+                <motion.div
+                  whileHover={{ scale: 1.1 }}
+                  whileTap={{ scale: 0.95 }}
+                  className="w-20 h-20 rounded-full bg-primary/90 flex items-center justify-center shadow-2xl neon-glow"
+                >
+                  <Play className="w-8 h-8 text-primary-foreground fill-current ml-1" />
+                </motion.div>
+              </button>
+            </>
+          )}
+        </div>
+
+        {/* Content */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="relative -mt-10 px-4 pb-8"
+        >
+          <div className="bg-card rounded-t-2xl p-4 md:p-6">
+            {/* Title */}
+            <h1 className="text-2xl md:text-3xl font-bold text-foreground mb-3">
+              {movie.title}
+            </h1>
+
+            {/* Meta Info */}
+            <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground mb-4">
+              {movie.rating && (
+                <div className="flex items-center gap-1 text-primary">
+                  <Star className="w-4 h-4 fill-current" />
+                  <span>{movie.rating}</span>
+                </div>
+              )}
+              {movie.year && (
+                <div className="flex items-center gap-1">
+                  <Calendar className="w-4 h-4" />
+                  <span>{movie.year}</span>
+                </div>
+              )}
+              {movie.genre && (
+                <div className="flex items-center gap-1">
+                  <Film className="w-4 h-4" />
+                  <span>{movie.genre}</span>
+                </div>
+              )}
+              {movie.vj && (
+                <span className="px-2 py-0.5 bg-secondary text-secondary-foreground rounded text-xs font-semibold">
+                  {movie.vj}
+                </span>
+              )}
+              {movie.isSeries && (
+                <span className="px-2 py-0.5 bg-primary text-primary-foreground rounded text-xs font-semibold">
+                  SERIES
+                </span>
+              )}
+            </div>
+
+            {/* Action Buttons */}
+            <div className="flex gap-3 mb-6">
+              <Button 
+                variant="hero" 
+                className="flex-1"
+                onClick={() => setIsPlaying(true)}
+              >
+                <Play className="w-5 h-5 fill-current" />
+                Play Now
+              </Button>
+              <Button variant="outline" size="icon" className="w-12 h-12">
+                <Share2 className="w-5 h-5" />
+              </Button>
+            </div>
+
+            {/* Description */}
+            {movie.description && (
+              <div className="mb-6">
+                <p className={`text-muted-foreground text-sm leading-relaxed ${!showFullDescription ? "line-clamp-3" : ""}`}>
+                  {movie.description}
+                </p>
+                {movie.description.length > 150 && (
+                  <button
+                    onClick={() => setShowFullDescription(!showFullDescription)}
+                    className="text-primary text-sm font-medium mt-1"
+                  >
+                    {showFullDescription ? "Show Less" : "Show More"}
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Episodes (for series) */}
+            {movie.isSeries && movie.episodes && (
+              <div className="mb-6">
+                <h3 className="text-lg font-bold text-foreground mb-3">Episodes</h3>
+                {Object.entries(movie.episodes).map(([season, episodes]) => (
+                  <div key={season} className="mb-4">
+                    <h4 className="text-sm font-semibold text-muted-foreground mb-2 uppercase">
+                      {season.replace("_", " ")}
+                    </h4>
+                    <div className="space-y-2">
+                      {Object.entries(episodes).map(([epKey, episode]) => (
+                        <button
+                          key={epKey}
+                          onClick={() => {
+                            // Handle episode play
+                          }}
+                          className="w-full p-3 bg-muted rounded-lg flex items-center gap-3 hover:bg-muted/80 transition-colors"
+                        >
+                          <div className="w-10 h-10 rounded bg-primary/20 flex items-center justify-center">
+                            <Play className="w-4 h-4 text-primary" />
+                          </div>
+                          <div className="text-left flex-1">
+                            <p className="text-sm font-medium text-foreground">
+                              {episode.title || `Episode ${epKey.replace("episode_", "")}`}
+                            </p>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Similar Movies */}
+            {similarMovies.length > 0 && (
+              <div className="-mx-4">
+                <ContentRow title="You May Also Like" movies={similarMovies} />
+              </div>
+            )}
+          </div>
+        </motion.div>
+      </div>
+    </MainLayout>
+  );
+};
+
+export default MovieDetails;
