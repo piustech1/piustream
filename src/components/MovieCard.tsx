@@ -1,25 +1,34 @@
-import { Play } from "lucide-react";
+import { Play, Heart } from "lucide-react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { Movie } from "@/hooks/useMovies";
+import { useFavorites } from "@/hooks/useFavorites";
 
 interface MovieCardProps {
   movie: Movie;
   index?: number;
+  showMetadata?: boolean;
 }
 
-const MovieCard = ({ movie, index = 0 }: MovieCardProps) => {
+const MovieCard = ({ movie, index = 0, showMetadata = false }: MovieCardProps) => {
   const navigate = useNavigate();
+  const { isFavorite, toggleFavorite } = useFavorites();
+  const isLiked = isFavorite(movie.id);
+
+  const handleFavoriteClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    toggleFavorite(movie);
+  };
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, delay: index * 0.05 }}
-      className="flex-shrink-0 w-32 md:w-40 lg:w-44 group cursor-pointer"
+      className="flex-shrink-0 w-28 md:w-36 lg:w-40 group cursor-pointer"
       onClick={() => navigate(`/movie/${movie.id}`)}
     >
-      <div className="relative aspect-[2/3] rounded-lg overflow-hidden bg-muted card-hover">
+      <div className="relative aspect-[2/3] rounded-xl overflow-hidden bg-muted card-hover">
         <img
           src={movie.poster || "/placeholder.svg"}
           alt={movie.title}
@@ -27,10 +36,22 @@ const MovieCard = ({ movie, index = 0 }: MovieCardProps) => {
           loading="lazy"
         />
         
+        {/* Favorite Button */}
+        <button
+          onClick={handleFavoriteClick}
+          className={`absolute top-2 right-2 w-8 h-8 rounded-full flex items-center justify-center transition-all z-10 ${
+            isLiked 
+              ? "bg-primary text-primary-foreground" 
+              : "bg-background/60 backdrop-blur-sm text-foreground opacity-0 group-hover:opacity-100"
+          }`}
+        >
+          <Heart className={`w-4 h-4 ${isLiked ? "fill-current" : ""}`} />
+        </button>
+        
         {/* Overlay on hover */}
         <div className="absolute inset-0 bg-background/60 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
-          <div className="w-12 h-12 rounded-full bg-primary flex items-center justify-center transform scale-75 group-hover:scale-100 transition-transform duration-300">
-            <Play className="w-5 h-5 text-primary-foreground fill-current ml-0.5" />
+          <div className="w-10 h-10 rounded-full bg-primary flex items-center justify-center transform scale-75 group-hover:scale-100 transition-transform duration-300">
+            <Play className="w-4 h-4 text-primary-foreground fill-current ml-0.5" />
           </div>
         </div>
 
@@ -43,22 +64,22 @@ const MovieCard = ({ movie, index = 0 }: MovieCardProps) => {
 
         {/* Series Badge */}
         {movie.isSeries && (
-          <div className="absolute top-2 right-2 px-2 py-0.5 bg-primary/90 text-primary-foreground text-[10px] font-semibold rounded">
+          <div className="absolute bottom-2 left-2 px-2 py-0.5 bg-primary/90 text-primary-foreground text-[10px] font-semibold rounded">
             SERIES
           </div>
         )}
-
-        {/* Bottom gradient */}
-        <div className="absolute bottom-0 left-0 right-0 h-16 bg-gradient-to-t from-background/80 to-transparent" />
       </div>
 
-      <div className="mt-2 px-1">
-        <h3 className="text-sm font-medium text-foreground truncate group-hover:text-primary transition-colors">
+      {/* Title Only - Clean */}
+      <div className="mt-2 px-0.5">
+        <h3 className="text-xs font-medium text-foreground truncate group-hover:text-primary transition-colors">
           {movie.title}
         </h3>
-        <p className="text-xs text-muted-foreground">
-          {movie.year} {movie.genre && `• ${movie.genre}`}
-        </p>
+        {showMetadata && (
+          <p className="text-[10px] text-muted-foreground truncate">
+            {movie.year} {movie.genre && `• ${movie.genre}`}
+          </p>
+        )}
       </div>
     </motion.div>
   );

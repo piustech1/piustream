@@ -7,7 +7,7 @@ import GenreChips from "@/components/GenreChips";
 import WelcomeDialog from "@/components/WelcomeDialog";
 import { SkeletonHero, SkeletonRow } from "@/components/Skeletons";
 import { useMovies } from "@/hooks/useMovies";
-import { Lock } from "lucide-react";
+import { Lock, Flame, Star, Clock, Tv, Film } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 const Index = () => {
@@ -56,14 +56,17 @@ const Index = () => {
       <WelcomeDialog />
       <HeroSlider movies={heroMovies} />
       
-      <div className="relative -mt-20 z-10">
-        {/* Genre Chips */}
+      {/* Genre Chips - Positioned properly */}
+      <div className="sticky top-14 z-30">
         <GenreChips onGenreSelect={setSelectedGenre} selectedGenre={selectedGenre} />
+      </div>
 
+      <div className="relative pb-6">
         {/* Filtered Content by Genre */}
         {selectedGenre && filteredMovies && (
           <ContentRow 
-            title={`🎬 ${selectedGenre} Movies`} 
+            title={selectedGenre} 
+            icon={<Film className="w-4 h-4" />}
             movies={filteredMovies.slice(0, 15)} 
             seeMoreLink={`/category/${selectedGenre.toLowerCase()}`}
           />
@@ -76,7 +79,8 @@ const Index = () => {
           <>
             {trending.length > 0 && (
               <ContentRow 
-                title="🔥 Trending Now" 
+                title="Trending Now" 
+                icon={<Flame className="w-4 h-4 text-orange-500" />}
                 movies={trending.slice(0, 10)} 
                 seeMoreLink="/trending"
               />
@@ -84,7 +88,8 @@ const Index = () => {
             
             {popular.length > 0 && (
               <ContentRow 
-                title="⭐ Popular Movies" 
+                title="Popular" 
+                icon={<Star className="w-4 h-4 text-yellow-500" />}
                 movies={popular.slice(0, 10)} 
                 seeMoreLink="/category/popular"
               />
@@ -92,7 +97,8 @@ const Index = () => {
 
             {newReleases.length > 0 && (
               <ContentRow 
-                title="🆕 New Releases" 
+                title="New Releases" 
+                icon={<Clock className="w-4 h-4 text-primary" />}
                 movies={newReleases.slice(0, 10)} 
                 seeMoreLink="/category/new"
               />
@@ -100,27 +106,31 @@ const Index = () => {
 
             {series.length > 0 && (
               <ContentRow 
-                title="📺 TV Series" 
+                title="TV Series" 
+                icon={<Tv className="w-4 h-4 text-secondary" />}
                 movies={series.slice(0, 10)} 
                 seeMoreLink="/category/series"
               />
             )}
 
-            {/* Adult Zone Card */}
-            <section className="py-4 px-4">
+            {/* Adult Zone Button */}
+            <section className="px-4 py-3">
               <button
                 onClick={() => navigate("/adult")}
-                className="w-full p-6 bg-gradient-to-r from-red-900/30 to-pink-900/30 border border-red-500/30 rounded-2xl flex items-center gap-4 hover:border-red-500/50 transition-colors group"
+                className="w-full p-4 bg-gradient-to-r from-rose-950/50 to-pink-950/50 border border-rose-500/20 rounded-xl flex items-center gap-4 hover:border-rose-500/40 transition-all group"
               >
-                <div className="w-14 h-14 rounded-full bg-red-500/20 flex items-center justify-center group-hover:bg-red-500/30 transition-colors">
-                  <Lock className="w-7 h-7 text-red-400" />
+                <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-rose-500 to-pink-600 flex items-center justify-center shadow-lg">
+                  <Lock className="w-5 h-5 text-white" />
                 </div>
-                <div className="text-left">
+                <div className="text-left flex-1">
                   <div className="flex items-center gap-2">
-                    <h3 className="text-lg font-bold text-foreground">Adult Zone</h3>
-                    <span className="px-2 py-0.5 bg-red-500/20 text-red-400 text-xs rounded font-semibold">18+</span>
+                    <h3 className="text-base font-semibold text-foreground">Adult Zone</h3>
+                    <span className="px-1.5 py-0.5 bg-rose-500/20 text-rose-400 text-[10px] rounded font-bold">18+</span>
                   </div>
-                  <p className="text-sm text-muted-foreground">PIN protected adult content</p>
+                  <p className="text-xs text-muted-foreground">PIN protected content</p>
+                </div>
+                <div className="w-8 h-8 rounded-full bg-rose-500/10 flex items-center justify-center group-hover:bg-rose-500/20 transition-colors">
+                  <Lock className="w-3.5 h-3.5 text-rose-400" />
                 </div>
               </button>
             </section>
@@ -129,12 +139,12 @@ const Index = () => {
 
         {movies.length === 0 && !selectedGenre && (
           <div className="flex flex-col items-center justify-center py-20 px-4 text-center">
-            <div className="w-20 h-20 mb-6 rounded-full bg-muted flex items-center justify-center">
-              <span className="text-4xl">🎬</span>
+            <div className="w-16 h-16 mb-4 rounded-full bg-muted flex items-center justify-center">
+              <Film className="w-8 h-8 text-muted-foreground" />
             </div>
-            <h2 className="text-xl font-bold text-foreground mb-2">No Movies Yet</h2>
-            <p className="text-muted-foreground max-w-sm">
-              Content is being added. Check back soon for amazing movies and series!
+            <h2 className="text-lg font-bold text-foreground mb-1">No Movies Yet</h2>
+            <p className="text-muted-foreground text-sm max-w-sm">
+              Content is being added. Check back soon!
             </p>
           </div>
         )}

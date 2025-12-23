@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { User, Clock, LogOut, Settings, MessageCircle, Film, ChevronRight } from "lucide-react";
+import { User, Clock, LogOut, Settings, Film, ChevronRight, Heart, Send, MessageCircle } from "lucide-react";
 import MainLayout from "@/components/MainLayout";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
@@ -40,6 +40,7 @@ const Profile = () => {
   }
 
   const menuItems = [
+    { icon: Heart, label: "My Watchlist", path: "/watchlist" },
     { icon: Clock, label: "Watch History", path: "/history" },
     { icon: Film, label: "Request a Movie", path: "/request" },
     { icon: Settings, label: "Settings", path: "/settings" },
@@ -47,19 +48,19 @@ const Profile = () => {
 
   return (
     <MainLayout>
-      <div className="pt-16 pb-8 px-4">
+      <div className="pt-16 pb-24 px-4">
         {/* Profile Header */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           className="text-center mb-8"
         >
-          <div className="w-24 h-24 mx-auto mb-4 rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center">
-            <span className="text-3xl font-bold text-primary-foreground">
+          <div className="w-20 h-20 mx-auto mb-4 rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center">
+            <span className="text-2xl font-bold text-primary-foreground">
               {user.displayName?.charAt(0).toUpperCase() || user.email?.charAt(0).toUpperCase() || "U"}
             </span>
           </div>
-          <h1 className="text-2xl font-bold text-foreground">
+          <h1 className="text-xl font-bold text-foreground">
             {user.displayName || "User"}
           </h1>
           <p className="text-muted-foreground text-sm">
@@ -77,7 +78,7 @@ const Profile = () => {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1 }}
-          className="bg-card rounded-xl overflow-hidden mb-6"
+          className="bg-card rounded-xl overflow-hidden mb-6 border border-border"
         >
           {menuItems.map((item, index) => {
             const Icon = item.icon;
@@ -91,9 +92,9 @@ const Profile = () => {
               >
                 <div className="flex items-center gap-3">
                   <Icon className="w-5 h-5 text-primary" />
-                  <span className="text-foreground font-medium">{item.label}</span>
+                  <span className="text-foreground font-medium text-sm">{item.label}</span>
                 </div>
-                <ChevronRight className="w-5 h-5 text-muted-foreground" />
+                <ChevronRight className="w-4 h-4 text-muted-foreground" />
               </button>
             );
           })}
@@ -104,24 +105,24 @@ const Profile = () => {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.2 }}
-          className="bg-card rounded-xl p-4 mb-6"
+          className="bg-card rounded-xl p-4 mb-6 border border-border"
         >
-          <h3 className="text-sm font-semibold text-muted-foreground mb-3">Join Our Community</h3>
+          <h3 className="text-xs font-semibold text-muted-foreground mb-3 uppercase tracking-wider">Join Our Community</h3>
           <div className="flex gap-3">
             <a
               href="https://t.me/devmindsatwork"
               target="_blank"
               rel="noopener noreferrer"
-              className="flex-1 flex items-center justify-center gap-2 py-3 bg-secondary/20 text-secondary rounded-lg hover:bg-secondary/30 transition-colors"
+              className="flex-1 flex items-center justify-center gap-2 py-2.5 bg-[#0088cc]/20 text-[#0088cc] rounded-lg hover:bg-[#0088cc]/30 transition-colors"
             >
-              <MessageCircle className="w-4 h-4" />
+              <Send className="w-4 h-4" />
               <span className="text-sm font-medium">Telegram</span>
             </a>
             <a
               href="https://wa.me/256709728322"
               target="_blank"
               rel="noopener noreferrer"
-              className="flex-1 flex items-center justify-center gap-2 py-3 bg-primary/20 text-primary rounded-lg hover:bg-primary/30 transition-colors"
+              className="flex-1 flex items-center justify-center gap-2 py-2.5 bg-[#25D366]/20 text-[#25D366] rounded-lg hover:bg-[#25D366]/30 transition-colors"
             >
               <MessageCircle className="w-4 h-4" />
               <span className="text-sm font-medium">WhatsApp</span>
@@ -137,10 +138,10 @@ const Profile = () => {
         >
           <Button
             variant="outline"
-            className="w-full h-12 border-destructive text-destructive hover:bg-destructive hover:text-destructive-foreground"
+            className="w-full h-11 border-destructive/30 text-destructive hover:bg-destructive hover:text-destructive-foreground"
             onClick={handleLogout}
           >
-            <LogOut className="w-5 h-5 mr-2" />
+            <LogOut className="w-4 h-4 mr-2" />
             Sign Out
           </Button>
         </motion.div>
