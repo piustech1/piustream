@@ -1,10 +1,9 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Lock, ArrowLeft, MessageCircle, AlertTriangle, Film } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { Lock, ArrowLeft, MessageCircle, AlertTriangle, Film, Flame, Clock, Star } from "lucide-react";
+import { motion } from "framer-motion";
 import { ref, onValue } from "firebase/database";
 import MainLayout from "@/components/MainLayout";
-import MovieCard from "@/components/MovieCard";
 import ContentRow from "@/components/ContentRow";
 import { Button } from "@/components/ui/button";
 import { database } from "@/lib/firebase";
@@ -98,14 +97,17 @@ const AdultZone = () => {
 
             {/* Lock Icon */}
             <div className="flex justify-center mb-6">
-              <div className="w-20 h-20 rounded-full bg-gradient-to-br from-red-500 to-pink-600 flex items-center justify-center shadow-lg">
+              <div className="w-20 h-20 rounded-full bg-gradient-to-br from-rose-500 to-pink-600 flex items-center justify-center shadow-lg">
                 <Lock className="w-10 h-10 text-white" />
               </div>
             </div>
 
             {/* Title */}
             <div className="text-center mb-6">
-              <h1 className="text-2xl font-bold text-foreground mb-2">Adult Zone 🔞</h1>
+              <div className="flex items-center justify-center gap-2 mb-2">
+                <h1 className="text-2xl font-bold text-foreground">Adult Zone</h1>
+                <span className="px-2 py-0.5 bg-rose-500/20 text-rose-400 text-xs rounded font-bold">18+</span>
+              </div>
               <p className="text-muted-foreground text-sm">
                 Enter your PIN to access age-restricted content
               </p>
@@ -165,7 +167,7 @@ const AdultZone = () => {
       <div className="min-h-screen pt-16 pb-24">
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-4 border-b border-border">
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
             <button
               onClick={() => navigate(-1)}
               className="p-2 rounded-full hover:bg-muted transition-colors"
@@ -173,8 +175,8 @@ const AdultZone = () => {
               <ArrowLeft className="w-5 h-5 text-foreground" />
             </button>
             <div className="flex items-center gap-2">
-              <h1 className="text-xl font-bold text-foreground">Adult Zone</h1>
-              <span className="px-2 py-0.5 bg-red-500/20 text-red-400 text-xs rounded font-semibold">18+</span>
+              <h1 className="text-lg font-bold text-foreground">Adult Zone</h1>
+              <span className="px-1.5 py-0.5 bg-rose-500/20 text-rose-400 text-[10px] rounded font-bold">18+</span>
             </div>
           </div>
           <Button
@@ -196,10 +198,10 @@ const AdultZone = () => {
           <div className="p-4 space-y-6">
             {[...Array(3)].map((_, i) => (
               <div key={i}>
-                <div className="h-6 w-40 shimmer rounded mb-3" />
-                <div className="flex gap-4 overflow-hidden">
+                <div className="h-5 w-32 shimmer rounded mb-3" />
+                <div className="flex gap-3 overflow-hidden">
                   {[...Array(4)].map((_, j) => (
-                    <div key={j} className="w-36 aspect-[2/3] shimmer rounded-xl flex-shrink-0" />
+                    <div key={j} className="w-28 aspect-[2/3] shimmer rounded-xl flex-shrink-0" />
                   ))}
                 </div>
               </div>
@@ -208,21 +210,21 @@ const AdultZone = () => {
         ) : adultContent.length > 0 ? (
           <div className="py-4">
             {getFeatured().length > 0 && (
-              <ContentRow title="🔥 Featured" movies={getFeatured()} />
+              <ContentRow title="Featured" icon={<Flame className="w-4 h-4 text-orange-500" />} movies={getFeatured()} />
             )}
             {getNew().length > 0 && (
-              <ContentRow title="🆕 New Releases" movies={getNew().slice(0, 10)} />
+              <ContentRow title="New Releases" icon={<Clock className="w-4 h-4 text-primary" />} movies={getNew().slice(0, 10)} />
             )}
             {getPopular().length > 0 && (
-              <ContentRow title="⭐ Most Popular" movies={getPopular().slice(0, 10)} />
+              <ContentRow title="Most Popular" icon={<Star className="w-4 h-4 text-yellow-500" />} movies={getPopular().slice(0, 10)} />
             )}
           </div>
         ) : (
           <div className="flex flex-col items-center justify-center py-20 text-center px-4">
-            <div className="w-16 h-16 mb-4 rounded-full bg-muted flex items-center justify-center">
-              <Film className="w-8 h-8 text-muted-foreground" />
+            <div className="w-14 h-14 mb-3 rounded-full bg-muted flex items-center justify-center">
+              <Film className="w-6 h-6 text-muted-foreground" />
             </div>
-            <h3 className="text-lg font-semibold text-foreground mb-2">No Content Yet</h3>
+            <h3 className="text-base font-semibold text-foreground mb-1">No Content Yet</h3>
             <p className="text-muted-foreground text-sm max-w-sm">
               Adult content is being added. Check back soon!
             </p>

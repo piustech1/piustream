@@ -11,6 +11,7 @@ import Profile from "./pages/Profile";
 import Notifications from "./pages/Notifications";
 import Trending from "./pages/Trending";
 import MovieRequest from "./pages/MovieRequest";
+import Watchlist from "./pages/Watchlist";
 import Admin from "./pages/Admin";
 import Search from "./pages/Search";
 import Settings from "./pages/Settings";
@@ -35,6 +36,7 @@ const App = () => (
             <Route path="/notifications" element={<Notifications />} />
             <Route path="/trending" element={<Trending />} />
             <Route path="/request" element={<MovieRequest />} />
+            <Route path="/watchlist" element={<Watchlist />} />
             <Route path="/admin" element={<Admin />} />
             <Route path="/search" element={<Search />} />
             <Route path="/settings" element={<Settings />} />
