@@ -5,21 +5,19 @@ import BottomNav from "@/components/BottomNav";
 interface MainLayoutProps {
   children: ReactNode;
   showTopNav?: boolean;
-  showBottomNav?: boolean;
 }
 
 const MainLayout = ({ 
   children, 
-  showTopNav = true, 
-  showBottomNav = true 
+  showTopNav = true
 }: MainLayoutProps) => {
   return (
     <div className="min-h-screen bg-background">
       {showTopNav && <TopNav />}
-      <main className={`${showBottomNav ? "pb-20" : ""}`}>
+      <main className="pb-24">
         {children}
       </main>
-      {showBottomNav && <BottomNav />}
+      <BottomNav />
     </div>
   );
 };

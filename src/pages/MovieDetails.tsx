@@ -8,6 +8,15 @@ import ContentRow from "@/components/ContentRow";
 import { useMovie, useMovies } from "@/hooks/useMovies";
 import { useContinueWatching } from "@/hooks/useContinueWatching";
 import { toast } from "sonner";
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
+
+interface SelectedEpisode {
+  season: string;
+  episodeKey: string;
+  title: string;
+  streamUrl: string;
+  backdrop?: string;
+}
 
 const MovieDetails = () => {
   const { id } = useParams<{ id: string }>();
@@ -19,6 +28,7 @@ const MovieDetails = () => {
   const [showFullDescription, setShowFullDescription] = useState(false);
   const [videoError, setVideoError] = useState(false);
   const [useIframe, setUseIframe] = useState(false);
+  const [selectedEpisode, setSelectedEpisode] = useState<SelectedEpisode | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
 
   const savedProgress = getProgress(id || "");
@@ -84,9 +94,30 @@ const MovieDetails = () => {
     }
   };
 
+  const handleEpisodeSelect = (
+    season: string,
+    episodeKey: string,
+    episode: { title: string; streamUrl: string; backdrop?: string }
+  ) => {
+    const episodeTitle = episode.title || `Episode ${episodeKey.replace("episode_", "")}`;
+    setSelectedEpisode({
+      season,
+      episodeKey,
+      title: episodeTitle,
+      streamUrl: episode.streamUrl,
+      backdrop: episode.backdrop,
+    });
+    setIsPlaying(false);
+    setVideoError(false);
+    setUseIframe(false);
+    toast.success(`Selected: ${episodeTitle}`, {
+      description: `${season.replace("_", " ")} ready to play`,
+    });
+  };
+
   if (loading) {
     return (
-      <MainLayout showBottomNav={false}>
+      <MainLayout>
         <div className="min-h-screen bg-background">
           <div className="h-[50vh] shimmer" />
           <div className="p-4 space-y-4">
@@ -101,7 +132,7 @@ const MovieDetails = () => {
 
   if (!movie) {
     return (
-      <MainLayout showBottomNav={false}>
+      <MainLayout>
         <div className="min-h-screen flex items-center justify-center">
           <div className="text-center">
             <h2 className="text-xl font-bold text-foreground mb-2">Movie Not Found</h2>
@@ -123,8 +154,12 @@ const MovieDetails = () => {
     ? movie.description 
     : movie.description?.slice(0, maxDescLength) + (isLongDescription ? "..." : "");
 
-  const proxiedStreamUrl = movie.streamUrl
-    ? `https://zfcsumtxuxgyxkabwatt.supabase.co/functions/v1/video-proxy?url=${encodeURIComponent(movie.streamUrl)}`
+  // Use selected episode stream or movie stream
+  const currentStreamUrl = selectedEpisode?.streamUrl || movie.streamUrl;
+  const currentBackdrop = selectedEpisode?.backdrop || movie.backdrop || movie.poster;
+  
+  const proxiedStreamUrl = currentStreamUrl
+    ? `https://zfcsumtxuxgyxkabwatt.supabase.co/functions/v1/video-proxy?url=${encodeURIComponent(currentStreamUrl)}`
     : "";
 
   const startPlayback = () => {
@@ -132,9 +167,10 @@ const MovieDetails = () => {
     setUseIframe(false);
     setIsPlaying(true);
   };
+
   return (
-    <MainLayout showBottomNav={false}>
-      <div className="min-h-screen">
+    <MainLayout>
+      <div className="min-h-screen pb-4">
         {/* Back Button */}
         <button
           onClick={() => navigate(-1)}
@@ -145,7 +181,7 @@ const MovieDetails = () => {
 
         {/* Video Player or Backdrop */}
         <div className="relative h-[50vh] md:h-[60vh]">
-          {isPlaying && movie.streamUrl ? (
+          {isPlaying && currentStreamUrl ? (
             <div className="w-full h-full bg-black relative">
               {useIframe ? (
                 <iframe
@@ -190,7 +226,7 @@ const MovieDetails = () => {
           ) : (
             <>
               <img
-                src={movie.backdrop || movie.poster}
+                src={currentBackdrop}
                 alt={movie.title}
                 className="w-full h-full object-cover"
               />
@@ -210,8 +246,19 @@ const MovieDetails = () => {
                 </motion.div>
               </button>
 
+              {/* Selected Episode Badge */}
+              {selectedEpisode && (
+                <div className="absolute top-16 left-4 right-4">
+                  <div className="bg-primary/90 backdrop-blur-sm rounded-lg px-4 py-2 inline-block">
+                    <span className="text-sm font-medium text-primary-foreground">
+                      {selectedEpisode.season.replace("_", " ")} - {selectedEpisode.title}
+                    </span>
+                  </div>
+                </div>
+              )}
+
               {/* Resume Badge */}
-              {savedProgress && savedProgress.progress > 0 && (
+              {savedProgress && savedProgress.progress > 0 && !selectedEpisode && (
                 <div className="absolute bottom-4 left-4 right-4">
                   <div className="bg-background/80 backdrop-blur-sm rounded-lg p-3">
                     <div className="flex items-center justify-between mb-2">
@@ -237,7 +284,7 @@ const MovieDetails = () => {
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          className="relative -mt-10 px-4 pb-8"
+          className="relative -mt-10 px-4"
         >
           <div className="bg-card rounded-t-2xl p-4 md:p-6">
             {/* Title */}
@@ -285,7 +332,11 @@ const MovieDetails = () => {
                 onClick={startPlayback}
               >
                 <Play className="w-5 h-5 fill-current" />
-                {savedProgress && savedProgress.progress > 0 ? "Resume" : "Play Now"}
+                {selectedEpisode 
+                  ? `Play ${selectedEpisode.title}`
+                  : savedProgress && savedProgress.progress > 0 
+                    ? "Resume" 
+                    : "Play Now"}
               </Button>
               <Button variant="outline" size="icon" className="w-12 h-12" onClick={handleShare}>
                 <Share2 className="w-5 h-5" />
@@ -313,35 +364,69 @@ const MovieDetails = () => {
               </div>
             )}
 
-            {/* Episodes (for series) */}
+            {/* Episodes Horizontal Slider (for series) */}
             {movie.isSeries && movie.episodes && (
               <div className="mb-6">
                 <h3 className="text-lg font-bold text-foreground mb-3">Episodes</h3>
                 {Object.entries(movie.episodes).map(([season, episodes]) => (
                   <div key={season} className="mb-4">
-                    <h4 className="text-sm font-semibold text-muted-foreground mb-2 uppercase">
+                    <h4 className="text-sm font-semibold text-muted-foreground mb-3 uppercase">
                       {season.replace("_", " ")}
                     </h4>
-                    <div className="space-y-2">
-                      {Object.entries(episodes).map(([epKey, episode]) => (
-                        <button
-                          key={epKey}
-                          onClick={() => {
-                            // Handle episode play
-                          }}
-                          className="w-full p-3 bg-muted rounded-lg flex items-center gap-3 hover:bg-muted/80 transition-colors"
-                        >
-                          <div className="w-10 h-10 rounded bg-primary/20 flex items-center justify-center">
-                            <Play className="w-4 h-4 text-primary" />
-                          </div>
-                          <div className="text-left flex-1">
-                            <p className="text-sm font-medium text-foreground">
-                              {episode.title || `Episode ${epKey.replace("episode_", "")}`}
-                            </p>
-                          </div>
-                        </button>
-                      ))}
-                    </div>
+                    <ScrollArea className="w-full whitespace-nowrap">
+                      <div className="flex gap-3 pb-4">
+                        {Object.entries(episodes).map(([epKey, episode]) => {
+                          const isSelected = selectedEpisode?.episodeKey === epKey && selectedEpisode?.season === season;
+                          const episodeTitle = episode.title || `Episode ${epKey.replace("episode_", "")}`;
+                          
+                          return (
+                            <motion.button
+                              key={epKey}
+                              whileTap={{ scale: 0.95 }}
+                              onClick={() => handleEpisodeSelect(season, epKey, episode)}
+                              className={`relative flex-shrink-0 w-48 rounded-xl overflow-hidden border-2 transition-all ${
+                                isSelected 
+                                  ? "border-primary shadow-lg shadow-primary/30" 
+                                  : "border-transparent hover:border-muted"
+                              }`}
+                            >
+                              <div className="aspect-video relative bg-muted">
+                                <img
+                                  src={episode.backdrop || movie.backdrop || movie.poster}
+                                  alt={episodeTitle}
+                                  className="w-full h-full object-cover"
+                                />
+                                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+                                <div className="absolute inset-0 flex items-center justify-center">
+                                  <div className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors ${
+                                    isSelected ? "bg-primary" : "bg-white/20 backdrop-blur-sm"
+                                  }`}>
+                                    <Play className={`w-4 h-4 fill-current ml-0.5 ${
+                                      isSelected ? "text-primary-foreground" : "text-white"
+                                    }`} />
+                                  </div>
+                                </div>
+                                {isSelected && (
+                                  <div className="absolute top-2 right-2">
+                                    <span className="px-2 py-0.5 bg-primary text-primary-foreground text-[10px] font-bold rounded">
+                                      SELECTED
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
+                              <div className="p-2 bg-card">
+                                <p className={`text-sm font-medium truncate ${
+                                  isSelected ? "text-primary" : "text-foreground"
+                                }`}>
+                                  {episodeTitle}
+                                </p>
+                              </div>
+                            </motion.button>
+                          );
+                        })}
+                      </div>
+                      <ScrollBar orientation="horizontal" />
+                    </ScrollArea>
                   </div>
                 ))}
               </div>
