@@ -73,9 +73,11 @@ const Category = () => {
               ))}
             </div>
           ) : categoryMovies.length > 0 ? (
-            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3">
+            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-4">
               {categoryMovies.map((movie, index) => (
-                <MovieCard key={movie.id} movie={movie} index={index} />
+                <div key={movie.id} className="flex justify-center">
+                  <MovieCard movie={movie} index={index} />
+                </div>
               ))}
             </div>
           ) : (

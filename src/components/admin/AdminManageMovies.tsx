@@ -1,10 +1,19 @@
 import { useState, useEffect } from "react";
-import { Search, Trash2, Edit, Eye, Loader2 } from "lucide-react";
+import { Search, Trash2, Edit, Eye, Loader2, X, Save } from "lucide-react";
 import { ref, onValue, remove, update } from "firebase/database";
 import { database } from "@/lib/firebase";
 import { Movie } from "@/hooks/useMovies";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
 
 const AdminManageMovies = () => {
   const [movies, setMovies] = useState<Movie[]>([]);
@@ -12,6 +21,8 @@ const AdminManageMovies = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [filterSection, setFilterSection] = useState("all");
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [editingMovie, setEditingMovie] = useState<Movie | null>(null);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     const moviesRef = ref(database, "movies");
@@ -63,6 +74,27 @@ const AdminManageMovies = () => {
     } catch (error) {
       toast({ title: "Failed to update", variant: "destructive" });
     }
+  };
+
+  const handleEditSave = async () => {
+    if (!editingMovie) return;
+    
+    setSaving(true);
+    try {
+      const { id, ...movieData } = editingMovie;
+      await update(ref(database, `movies/${id}`), movieData);
+      toast({ title: "Movie updated successfully" });
+      setEditingMovie(null);
+    } catch (error) {
+      toast({ title: "Failed to update movie", variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const updateEditField = (field: keyof Movie, value: string | number | boolean) => {
+    if (!editingMovie) return;
+    setEditingMovie({ ...editingMovie, [field]: value });
   };
 
   const filteredMovies = movies.filter(movie => {
@@ -161,17 +193,25 @@ const AdminManageMovies = () => {
                     Trending
                   </button>
                 </div>
-                <button
-                  onClick={() => handleDelete(movie.id)}
-                  disabled={deleting === movie.id}
-                  className="p-2 text-destructive hover:bg-destructive/10 rounded-lg transition-colors"
-                >
-                  {deleting === movie.id ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Trash2 className="w-4 h-4" />
-                  )}
-                </button>
+                <div className="flex gap-1">
+                  <button
+                    onClick={() => setEditingMovie(movie)}
+                    className="p-2 text-primary hover:bg-primary/10 rounded-lg transition-colors"
+                  >
+                    <Edit className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={() => handleDelete(movie.id)}
+                    disabled={deleting === movie.id}
+                    className="p-2 text-destructive hover:bg-destructive/10 rounded-lg transition-colors"
+                  >
+                    {deleting === movie.id ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Trash2 className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
               </div>
             </div>
           ))}
@@ -181,6 +221,144 @@ const AdminManageMovies = () => {
       <p className="text-sm text-muted-foreground mt-4">
         Showing {filteredMovies.length} of {movies.length} movies
       </p>
+
+      {/* Edit Movie Dialog */}
+      <Dialog open={!!editingMovie} onOpenChange={(open) => !open && setEditingMovie(null)}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Edit Movie</DialogTitle>
+          </DialogHeader>
+          
+          {editingMovie && (
+            <div className="space-y-4 mt-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="title">Title</Label>
+                  <Input
+                    id="title"
+                    value={editingMovie.title}
+                    onChange={(e) => updateEditField("title", e.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="year">Year</Label>
+                  <Input
+                    id="year"
+                    type="number"
+                    value={editingMovie.year || ""}
+                    onChange={(e) => updateEditField("year", parseInt(e.target.value) || 0)}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="description">Description</Label>
+                <Textarea
+                  id="description"
+                  value={editingMovie.description || ""}
+                  onChange={(e) => updateEditField("description", e.target.value)}
+                  rows={3}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="genre">Genre</Label>
+                  <Input
+                    id="genre"
+                    value={editingMovie.genre || ""}
+                    onChange={(e) => updateEditField("genre", e.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="rating">Rating</Label>
+                  <Input
+                    id="rating"
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    max="10"
+                    value={editingMovie.rating || ""}
+                    onChange={(e) => updateEditField("rating", parseFloat(e.target.value) || 0)}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="poster">Poster URL</Label>
+                <Input
+                  id="poster"
+                  value={editingMovie.poster || ""}
+                  onChange={(e) => updateEditField("poster", e.target.value)}
+                />
+                {editingMovie.poster && (
+                  <img src={editingMovie.poster} alt="Poster preview" className="w-20 h-28 object-cover rounded mt-2" />
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="backdrop">Backdrop URL</Label>
+                <Input
+                  id="backdrop"
+                  value={editingMovie.backdrop || ""}
+                  onChange={(e) => updateEditField("backdrop", e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="streamUrl">Stream URL</Label>
+                <Input
+                  id="streamUrl"
+                  value={editingMovie.streamUrl || ""}
+                  onChange={(e) => updateEditField("streamUrl", e.target.value)}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="vj">VJ Name</Label>
+                  <Input
+                    id="vj"
+                    value={editingMovie.vj || ""}
+                    onChange={(e) => updateEditField("vj", e.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="section">Section</Label>
+                  <select
+                    id="section"
+                    value={editingMovie.section || ""}
+                    onChange={(e) => updateEditField("section", e.target.value)}
+                    className="w-full px-3 py-2 bg-background rounded-md border border-input"
+                  >
+                    <option value="">Select Section</option>
+                    <option value="popular">Popular</option>
+                    <option value="trending">Trending</option>
+                    <option value="new">New Releases</option>
+                    <option value="featured">Featured</option>
+                    <option value="animations">Animations</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-3 pt-4 border-t">
+                <Button variant="outline" onClick={() => setEditingMovie(null)}>
+                  <X className="w-4 h-4 mr-2" />
+                  Cancel
+                </Button>
+                <Button onClick={handleEditSave} disabled={saving}>
+                  {saving ? (
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  ) : (
+                    <Save className="w-4 h-4 mr-2" />
+                  )}
+                  Save Changes
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
