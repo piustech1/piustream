@@ -1,13 +1,26 @@
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { User, Clock, LogOut, Settings, Film, ChevronRight, Heart, Send, MessageCircle } from "lucide-react";
 import MainLayout from "@/components/MainLayout";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
+import { useMovies } from "@/hooks/useMovies";
 
 const Profile = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const { movies } = useMovies();
+  const [backdropUrl, setBackdropUrl] = useState<string>("");
+
+  // Get random backdrop from movies
+  useEffect(() => {
+    const moviesWithBackdrop = movies.filter(m => m.backdrop);
+    if (moviesWithBackdrop.length > 0) {
+      const randomMovie = moviesWithBackdrop[Math.floor(Math.random() * moviesWithBackdrop.length)];
+      setBackdropUrl(randomMovie.backdrop || "");
+    }
+  }, [movies]);
 
   const handleLogout = async () => {
     await logout();
@@ -48,15 +61,29 @@ const Profile = () => {
 
   return (
     <MainLayout>
-      <div className="pt-16 pb-24 px-4">
+      {/* Banner Background */}
+      <div className="relative h-40 overflow-hidden">
+        {backdropUrl ? (
+          <img
+            src={backdropUrl}
+            alt="Profile banner"
+            className="w-full h-full object-cover"
+          />
+        ) : (
+          <div className="w-full h-full bg-gradient-to-br from-primary/30 to-secondary/30" />
+        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-background via-background/50 to-transparent" />
+      </div>
+
+      <div className="px-4 pb-24 -mt-16 relative z-10">
         {/* Profile Header */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           className="text-center mb-8"
         >
-          <div className="w-20 h-20 mx-auto mb-4 rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center">
-            <span className="text-2xl font-bold text-primary-foreground">
+          <div className="w-24 h-24 mx-auto mb-4 rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center border-4 border-background shadow-xl">
+            <span className="text-3xl font-bold text-primary-foreground">
               {user.displayName?.charAt(0).toUpperCase() || user.email?.charAt(0).toUpperCase() || "U"}
             </span>
           </div>

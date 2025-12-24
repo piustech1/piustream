@@ -9,6 +9,7 @@ import {
   X,
   Plus,
   MessageSquare,
+  Settings,
 } from "lucide-react";
 import AdminAddMovie from "@/components/admin/AdminAddMovie";
 import AdminManageMovies from "@/components/admin/AdminManageMovies";
@@ -16,8 +17,9 @@ import AdminNotifications from "@/components/admin/AdminNotifications";
 import AdminRequests from "@/components/admin/AdminRequests";
 import AdminUsers from "@/components/admin/AdminUsers";
 import AdminDashboard from "@/components/admin/AdminDashboard";
+import AdminSettings from "@/components/admin/AdminSettings";
 
-type AdminSection = "dashboard" | "add-movie" | "add-series" | "manage-movies" | "requests" | "notifications" | "users";
+type AdminSection = "dashboard" | "add-movie" | "add-series" | "manage-movies" | "requests" | "notifications" | "users" | "settings";
 
 const Admin = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -31,6 +33,7 @@ const Admin = () => {
     { id: "requests", icon: MessageSquare, label: "Movie Requests" },
     { id: "notifications", icon: Bell, label: "Notifications" },
     { id: "users", icon: Users, label: "Users" },
+    { id: "settings", icon: Settings, label: "Settings" },
   ];
 
   const renderContent = () => {
@@ -47,6 +50,8 @@ const Admin = () => {
         return <AdminNotifications />;
       case "users":
         return <AdminUsers />;
+      case "settings":
+        return <AdminSettings />;
       default:
         return <AdminDashboard setActiveSection={setActiveSection} />;
     }

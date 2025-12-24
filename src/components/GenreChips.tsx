@@ -22,8 +22,8 @@ const GenreChips = ({ onGenreSelect, selectedGenre }: GenreChipsProps) => {
   const allGenres = ["All", ...genres.slice(0, 15)];
 
   return (
-    <section className="py-2 relative z-20 bg-background/80 backdrop-blur-sm">
-      <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide px-4">
+    <div className="w-full bg-background border-b border-border">
+      <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide px-4 py-3">
         {allGenres.map((genre) => {
           const isSelected = genre === "All" ? !selectedGenre : selectedGenre === genre;
           
@@ -32,10 +32,10 @@ const GenreChips = ({ onGenreSelect, selectedGenre }: GenreChipsProps) => {
               key={genre}
               whileTap={{ scale: 0.95 }}
               onClick={() => onGenreSelect(genre === "All" ? null : genre)}
-              className={`flex-shrink-0 px-4 py-1.5 rounded-full text-xs font-medium transition-all ${
+              className={`flex-shrink-0 px-4 py-2 rounded-full text-xs font-medium transition-all border ${
                 isSelected
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-muted/80 text-muted-foreground hover:bg-muted"
+                  ? "bg-primary text-primary-foreground border-primary"
+                  : "bg-card text-muted-foreground border-border hover:border-primary/50 hover:text-foreground"
               }`}
             >
               {genre}
@@ -43,7 +43,7 @@ const GenreChips = ({ onGenreSelect, selectedGenre }: GenreChipsProps) => {
           );
         })}
       </div>
-    </section>
+    </div>
   );
 };
 

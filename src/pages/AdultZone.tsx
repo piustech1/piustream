@@ -1,14 +1,13 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import { Lock, ArrowLeft, MessageCircle, AlertTriangle, Film, Flame, Clock, Star } from "lucide-react";
-import { motion } from "framer-motion";
+import { useNavigate, useParams } from "react-router-dom";
+import { Lock, ArrowLeft, AlertTriangle, MessageCircle, Play, X } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
 import { ref, onValue } from "firebase/database";
-import MainLayout from "@/components/MainLayout";
-import ContentRow from "@/components/ContentRow";
-import { Button } from "@/components/ui/button";
 import { database } from "@/lib/firebase";
+import MainLayout from "@/components/MainLayout";
+import { Button } from "@/components/ui/button";
+import { SkeletonRow } from "@/components/Skeletons";
 import { Movie } from "@/hooks/useMovies";
-import { toast } from "sonner";
 
 const DEFAULT_PIN = "pik1";
 
@@ -19,34 +18,28 @@ const AdultZone = () => {
   const [error, setError] = useState("");
   const [adultContent, setAdultContent] = useState<Movie[]>([]);
   const [loading, setLoading] = useState(true);
+  const [selectedMovie, setSelectedMovie] = useState<Movie | null>(null);
 
-  // Check session storage for unlock status
   useEffect(() => {
-    const unlocked = sessionStorage.getItem("adult_zone_unlocked");
-    if (unlocked === "true") {
-      setIsUnlocked(true);
-    }
+    const unlocked = sessionStorage.getItem("adultUnlocked") === "true";
+    setIsUnlocked(unlocked);
   }, []);
 
-  // Load adult content from Firebase
   useEffect(() => {
     if (!isUnlocked) {
       setLoading(false);
       return;
     }
 
-    const adultRef = ref(database, "adultContent");
-    
-    const unsubscribe = onValue(adultRef, (snapshot) => {
+    const contentRef = ref(database, "adultContent");
+    const unsubscribe = onValue(contentRef, (snapshot) => {
       const data = snapshot.val();
       if (data) {
-        const contentArray = Object.entries(data).map(([id, content]) => ({
+        const contentList = Object.entries(data).map(([id, content]: [string, any]) => ({
           id,
-          ...(content as Omit<Movie, "id">)
+          ...content,
         }));
-        setAdultContent(contentArray);
-      } else {
-        setAdultContent([]);
+        setAdultContent(contentList);
       }
       setLoading(false);
     });
@@ -56,177 +49,186 @@ const AdultZone = () => {
 
   const handlePinSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    
     if (pin === DEFAULT_PIN) {
       setIsUnlocked(true);
-      sessionStorage.setItem("adult_zone_unlocked", "true");
+      sessionStorage.setItem("adultUnlocked", "true");
       setError("");
-      toast.success("Access granted!");
     } else {
-      setError("Incorrect PIN. Contact support for help.");
+      setError("Incorrect PIN. Please try again.");
       setPin("");
     }
   };
 
-  const handleRequestPin = () => {
-    window.open("https://wa.me/256709728322?text=Hi,%20I%20need%20the%20Adult%20Zone%20PIN%20for%20MUNOWATCH+", "_blank");
+  const handleLock = () => {
+    setIsUnlocked(false);
+    sessionStorage.removeItem("adultUnlocked");
+    setSelectedMovie(null);
   };
 
-  const getFeatured = () => adultContent.filter(m => m.featured);
-  const getPopular = () => [...adultContent].sort((a, b) => (b.views || 0) - (a.views || 0));
-  const getNew = () => [...adultContent].sort((a, b) => (b.uploadDate || 0) - (a.uploadDate || 0));
-
-  // PIN Entry Screen
   if (!isUnlocked) {
     return (
       <MainLayout>
         <div className="min-h-screen flex items-center justify-center p-4">
           <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
+            initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
             className="w-full max-w-sm"
           >
-            {/* Back Button */}
+            <div className="bg-card rounded-2xl p-6 border border-border shadow-xl">
+              <div className="text-center mb-6">
+                <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-gradient-to-br from-rose-500 to-pink-600 flex items-center justify-center">
+                  <Lock className="w-7 h-7 text-white" />
+                </div>
+                <h1 className="text-xl font-bold text-foreground mb-1">Adult Zone</h1>
+                <p className="text-sm text-muted-foreground">Enter PIN to access 18+ content</p>
+              </div>
+
+              <form onSubmit={handlePinSubmit} className="space-y-4">
+                <div>
+                  <input
+                    type="password"
+                    value={pin}
+                    onChange={(e) => setPin(e.target.value)}
+                    placeholder="Enter PIN"
+                    className="w-full h-12 px-4 rounded-xl bg-muted border border-border text-foreground text-center text-lg tracking-widest placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-rose-500/50"
+                    autoFocus
+                  />
+                  {error && (
+                    <p className="text-destructive text-sm mt-2 text-center flex items-center justify-center gap-1">
+                      <AlertTriangle className="w-3 h-3" />
+                      {error}
+                    </p>
+                  )}
+                </div>
+
+                <Button
+                  type="submit"
+                  className="w-full h-11 bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-600 hover:to-pink-700"
+                >
+                  Unlock
+                </Button>
+              </form>
+
+              <div className="mt-6 pt-4 border-t border-border">
+                <a
+                  href="https://wa.me/256709728322?text=I%20need%20the%20Adult%20Zone%20PIN"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  Request PIN
+                </a>
+              </div>
+            </div>
+
             <button
               onClick={() => navigate(-1)}
-              className="flex items-center gap-2 text-muted-foreground hover:text-foreground mb-8 transition-colors"
+              className="mt-4 w-full text-sm text-muted-foreground hover:text-foreground transition-colors"
             >
-              <ArrowLeft className="w-5 h-5" />
-              <span>Go Back</span>
+              Go Back
             </button>
-
-            {/* Lock Icon */}
-            <div className="flex justify-center mb-6">
-              <div className="w-20 h-20 rounded-full bg-gradient-to-br from-rose-500 to-pink-600 flex items-center justify-center shadow-lg">
-                <Lock className="w-10 h-10 text-white" />
-              </div>
-            </div>
-
-            {/* Title */}
-            <div className="text-center mb-6">
-              <div className="flex items-center justify-center gap-2 mb-2">
-                <h1 className="text-2xl font-bold text-foreground">Adult Zone</h1>
-                <span className="px-2 py-0.5 bg-rose-500/20 text-rose-400 text-xs rounded font-bold">18+</span>
-              </div>
-              <p className="text-muted-foreground text-sm">
-                Enter your PIN to access age-restricted content
-              </p>
-            </div>
-
-            {/* Age Warning */}
-            <div className="flex items-start gap-3 p-4 bg-destructive/10 rounded-xl mb-6">
-              <AlertTriangle className="w-5 h-5 text-destructive flex-shrink-0 mt-0.5" />
-              <p className="text-sm text-destructive">
-                This section contains adult content. You must be 18+ to access.
-              </p>
-            </div>
-
-            {/* PIN Form */}
-            <form onSubmit={handlePinSubmit} className="space-y-4">
-              <div>
-                <input
-                  type="password"
-                  value={pin}
-                  onChange={(e) => setPin(e.target.value)}
-                  placeholder="Enter PIN"
-                  className="w-full h-14 text-center text-2xl tracking-[0.5em] bg-muted border border-border rounded-xl text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
-                  maxLength={10}
-                />
-                {error && (
-                  <p className="text-destructive text-sm text-center mt-2">{error}</p>
-                )}
-              </div>
-
-              <Button type="submit" className="w-full h-12" disabled={!pin}>
-                <Lock className="w-4 h-4 mr-2" />
-                Unlock
-              </Button>
-            </form>
-
-            {/* Get PIN */}
-            <div className="mt-6 text-center">
-              <p className="text-sm text-muted-foreground mb-3">Don't have a PIN?</p>
-              <Button
-                variant="outline"
-                onClick={handleRequestPin}
-                className="gap-2"
-              >
-                <MessageCircle className="w-4 h-4" />
-                Request PIN via WhatsApp
-              </Button>
-            </div>
           </motion.div>
         </div>
       </MainLayout>
     );
   }
 
-  // Adult Content View
   return (
     <MainLayout>
-      <div className="min-h-screen pt-16 pb-24">
-        {/* Header */}
-        <div className="flex items-center justify-between px-4 py-4 border-b border-border">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => navigate(-1)}
-              className="p-2 rounded-full hover:bg-muted transition-colors"
-            >
-              <ArrowLeft className="w-5 h-5 text-foreground" />
-            </button>
-            <div className="flex items-center gap-2">
-              <h1 className="text-lg font-bold text-foreground">Adult Zone</h1>
-              <span className="px-1.5 py-0.5 bg-rose-500/20 text-rose-400 text-[10px] rounded font-bold">18+</span>
-            </div>
-          </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              sessionStorage.removeItem("adult_zone_unlocked");
-              setIsUnlocked(false);
-            }}
-            className="text-muted-foreground"
+      {/* Video Player Modal */}
+      <AnimatePresence>
+        {selectedMovie && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-black"
           >
-            <Lock className="w-4 h-4 mr-1" />
-            Lock
-          </Button>
+            <button
+              onClick={() => setSelectedMovie(null)}
+              className="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-white/10 backdrop-blur-sm flex items-center justify-center hover:bg-white/20 transition-colors"
+            >
+              <X className="w-5 h-5 text-white" />
+            </button>
+            <video
+              src={selectedMovie.streamUrl}
+              controls
+              autoPlay
+              className="w-full h-full object-contain"
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <div className="pt-16 pb-24">
+        {/* Header */}
+        <div className="px-4 mb-6">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => navigate(-1)}
+                className="w-10 h-10 rounded-full bg-muted flex items-center justify-center hover:bg-muted/80 transition-colors"
+              >
+                <ArrowLeft className="w-5 h-5 text-foreground" />
+              </button>
+              <div className="flex items-center gap-2">
+                <Lock className="w-5 h-5 text-rose-500" />
+                <h1 className="text-xl font-bold text-foreground">Adult Zone</h1>
+                <span className="px-1.5 py-0.5 bg-rose-500/20 text-rose-400 text-[10px] rounded font-bold">18+</span>
+              </div>
+            </div>
+            <button
+              onClick={handleLock}
+              className="px-3 py-1.5 bg-muted rounded-lg text-sm text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1.5"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              Lock
+            </button>
+          </div>
         </div>
 
         {/* Content */}
         {loading ? (
-          <div className="p-4 space-y-6">
-            {[...Array(3)].map((_, i) => (
-              <div key={i}>
-                <div className="h-5 w-32 shimmer rounded mb-3" />
-                <div className="flex gap-3 overflow-hidden">
-                  {[...Array(4)].map((_, j) => (
-                    <div key={j} className="w-28 aspect-[2/3] shimmer rounded-xl flex-shrink-0" />
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
+          <SkeletonRow />
         ) : adultContent.length > 0 ? (
-          <div className="py-4">
-            {getFeatured().length > 0 && (
-              <ContentRow title="Featured" icon={<Flame className="w-4 h-4 text-orange-500" />} movies={getFeatured()} />
-            )}
-            {getNew().length > 0 && (
-              <ContentRow title="New Releases" icon={<Clock className="w-4 h-4 text-primary" />} movies={getNew().slice(0, 10)} />
-            )}
-            {getPopular().length > 0 && (
-              <ContentRow title="Most Popular" icon={<Star className="w-4 h-4 text-yellow-500" />} movies={getPopular().slice(0, 10)} />
-            )}
+          <div className="px-4">
+            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3">
+              {adultContent.map((movie, index) => (
+                <motion.div
+                  key={movie.id}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: index * 0.05 }}
+                  className="cursor-pointer group"
+                  onClick={() => setSelectedMovie(movie)}
+                >
+                  <div className="relative aspect-[2/3] rounded-xl overflow-hidden bg-muted">
+                    <img
+                      src={movie.poster || "/placeholder.svg"}
+                      alt={movie.title}
+                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                      loading="lazy"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+                    <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                      <div className="w-12 h-12 rounded-full bg-rose-500/90 flex items-center justify-center">
+                        <Play className="w-5 h-5 text-white fill-current ml-0.5" />
+                      </div>
+                    </div>
+                  </div>
+                </motion.div>
+              ))}
+            </div>
           </div>
         ) : (
-          <div className="flex flex-col items-center justify-center py-20 text-center px-4">
-            <div className="w-14 h-14 mb-3 rounded-full bg-muted flex items-center justify-center">
-              <Film className="w-6 h-6 text-muted-foreground" />
+          <div className="flex flex-col items-center justify-center py-20 px-4 text-center">
+            <div className="w-16 h-16 mb-4 rounded-full bg-muted flex items-center justify-center">
+              <Lock className="w-8 h-8 text-muted-foreground" />
             </div>
-            <h3 className="text-base font-semibold text-foreground mb-1">No Content Yet</h3>
+            <h2 className="text-lg font-bold text-foreground mb-1">No Content Available</h2>
             <p className="text-muted-foreground text-sm max-w-sm">
-              Adult content is being added. Check back soon!
+              Adult content will appear here when available.
             </p>
           </div>
         )}
