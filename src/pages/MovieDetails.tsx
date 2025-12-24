@@ -149,15 +149,18 @@ const MovieDetails = () => {
                 <>
                   <video
                     ref={videoRef}
-                    src={movie.streamUrl}
                     controls
                     autoPlay
+                    playsInline
                     className="w-full h-full"
                     onError={() => {
                       setVideoError(true);
                       setUseIframe(true);
                     }}
-                  />
+                  >
+                    <source src={movie.streamUrl} type="video/mp4" />
+                    Your browser does not support the video tag.
+                  </video>
                   {videoError && !useIframe && (
                     <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80">
                       <AlertCircle className="w-12 h-12 text-destructive mb-4" />
