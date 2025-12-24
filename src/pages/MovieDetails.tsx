@@ -158,7 +158,10 @@ const MovieDetails = () => {
                       setUseIframe(true);
                     }}
                   >
-                    <source src={movie.streamUrl} type="video/mp4" />
+                    <source 
+                      src={`https://zfcsumtxuxgyxkabwatt.supabase.co/functions/v1/video-proxy?url=${encodeURIComponent(movie.streamUrl)}`} 
+                      type="video/mp4" 
+                    />
                     Your browser does not support the video tag.
                   </video>
                   {videoError && !useIframe && (
