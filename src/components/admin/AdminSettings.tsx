@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { Trash2, AlertTriangle, Loader2, Link2, Link2Off, RefreshCw } from "lucide-react";
-import { ref, remove, get, update } from "firebase/database";
+import { Trash2, AlertTriangle, Loader2, Link2, Link2Off, RefreshCw, Download, Upload, Settings } from "lucide-react";
+import { ref, remove, get, update, set } from "firebase/database";
 import { database } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
 import { motion } from "framer-motion";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 interface LinkStatus {
   id: string;
@@ -13,11 +15,33 @@ interface LinkStatus {
   status: "checking" | "working" | "broken" | "unknown";
 }
 
+interface FirebaseConfig {
+  apiKey: string;
+  authDomain: string;
+  databaseURL: string;
+  projectId: string;
+  storageBucket: string;
+  messagingSenderId: string;
+  appId: string;
+}
+
 const AdminSettings = () => {
   const [clearing, setClearing] = useState(false);
   const [checkingLinks, setCheckingLinks] = useState(false);
   const [linkStatuses, setLinkStatuses] = useState<LinkStatus[]>([]);
   const [showLinkChecker, setShowLinkChecker] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [showFirebaseConfig, setShowFirebaseConfig] = useState(false);
+  const [newConfig, setNewConfig] = useState<FirebaseConfig>({
+    apiKey: "",
+    authDomain: "",
+    databaseURL: "",
+    projectId: "",
+    storageBucket: "",
+    messagingSenderId: "",
+    appId: ""
+  });
 
   const handleClearAllData = async () => {
     const confirmed = window.confirm(
@@ -56,6 +80,72 @@ const AdminSettings = () => {
       toast({ title: "Failed to clear data", variant: "destructive" });
     } finally {
       setClearing(false);
+    }
+  };
+
+  // Export all data
+  const handleExportData = async () => {
+    setExporting(true);
+    try {
+      const dataNodes = ["movies", "users", "movieRequests", "watchHistory", "favorites", "notifications", "adultContent"];
+      const exportData: Record<string, any> = {};
+
+      for (const node of dataNodes) {
+        const snapshot = await get(ref(database, node));
+        if (snapshot.exists()) {
+          exportData[node] = snapshot.val();
+        }
+      }
+
+      const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `munowatch_backup_${new Date().toISOString().split("T")[0]}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      toast({ title: "Data exported successfully", description: `Exported ${Object.keys(exportData).length} data collections` });
+    } catch (error) {
+      toast({ title: "Failed to export data", variant: "destructive" });
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  // Import data from file
+  const handleImportData = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setImporting(true);
+    try {
+      const text = await file.text();
+      const data = JSON.parse(text);
+
+      const confirmed = window.confirm(
+        "⚠️ This will OVERWRITE existing data with the imported data. Continue?"
+      );
+
+      if (!confirmed) {
+        setImporting(false);
+        return;
+      }
+
+      for (const [node, nodeData] of Object.entries(data)) {
+        if (nodeData && typeof nodeData === "object") {
+          await set(ref(database, node), nodeData);
+        }
+      }
+
+      toast({ title: "Data imported successfully", description: "All data has been restored" });
+    } catch (error) {
+      toast({ title: "Failed to import data", variant: "destructive", description: "Invalid backup file" });
+    } finally {
+      setImporting(false);
+      event.target.value = "";
     }
   };
 
@@ -151,10 +241,129 @@ const AdminSettings = () => {
     <div className="space-y-6">
       <h1 className="text-2xl font-bold text-foreground">Admin Settings</h1>
 
+      {/* Data Backup Section */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="bg-card rounded-xl p-6 border border-border"
+      >
+        <div className="flex items-center gap-3 mb-4">
+          <div className="w-10 h-10 rounded-lg bg-green-500/20 flex items-center justify-center">
+            <Download className="w-5 h-5 text-green-500" />
+          </div>
+          <div>
+            <h2 className="text-lg font-semibold text-foreground">Data Backup & Restore</h2>
+            <p className="text-sm text-muted-foreground">Export all app data or restore from backup</p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-3">
+          <Button
+            onClick={handleExportData}
+            disabled={exporting}
+            className="gap-2"
+            variant="outline"
+          >
+            {exporting ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                Exporting...
+              </>
+            ) : (
+              <>
+                <Download className="w-4 h-4" />
+                Export All Data
+              </>
+            )}
+          </Button>
+
+          <div className="relative">
+            <input
+              type="file"
+              accept=".json"
+              onChange={handleImportData}
+              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+              disabled={importing}
+            />
+            <Button
+              variant="outline"
+              className="gap-2"
+              disabled={importing}
+            >
+              {importing ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Importing...
+                </>
+              ) : (
+                <>
+                  <Upload className="w-4 h-4" />
+                  Import Backup
+                </>
+              )}
+            </Button>
+          </div>
+        </div>
+
+        <p className="text-xs text-muted-foreground mt-3">
+          Export your data before migrating to a new Firebase project. The backup includes movies, users, requests, history, favorites, and notifications.
+        </p>
+      </motion.div>
+
+      {/* Firebase Config Section */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.05 }}
+        className="bg-card rounded-xl p-6 border border-border"
+      >
+        <div className="flex items-center gap-3 mb-4">
+          <div className="w-10 h-10 rounded-lg bg-orange-500/20 flex items-center justify-center">
+            <Settings className="w-5 h-5 text-orange-500" />
+          </div>
+          <div>
+            <h2 className="text-lg font-semibold text-foreground">Firebase Configuration</h2>
+            <p className="text-sm text-muted-foreground">View current config or update to new project</p>
+          </div>
+        </div>
+
+        <Button
+          variant="outline"
+          onClick={() => setShowFirebaseConfig(!showFirebaseConfig)}
+          className="gap-2"
+        >
+          <Settings className="w-4 h-4" />
+          {showFirebaseConfig ? "Hide Config" : "Show Config Info"}
+        </Button>
+
+        {showFirebaseConfig && (
+          <div className="mt-4 p-4 bg-muted/50 rounded-lg">
+            <p className="text-sm text-muted-foreground mb-3">
+              To migrate to a new Firebase project:
+            </p>
+            <ol className="text-sm text-muted-foreground space-y-2 list-decimal list-inside">
+              <li>Export all your data using the backup feature above</li>
+              <li>Create a new Firebase project at <a href="https://console.firebase.google.com" target="_blank" className="text-primary underline">Firebase Console</a></li>
+              <li>Enable Realtime Database in your new project</li>
+              <li>Get the new config from Project Settings → General → Your apps</li>
+              <li>Update the firebase.ts file with the new configuration</li>
+              <li>Import your backup data to the new project</li>
+            </ol>
+            <div className="mt-4 p-3 bg-yellow-500/10 rounded-lg border border-yellow-500/20">
+              <p className="text-xs text-yellow-600">
+                <strong>Note:</strong> Changing Firebase config requires editing src/lib/firebase.ts file directly. 
+                Make sure to backup your data first!
+              </p>
+            </div>
+          </div>
+        )}
+      </motion.div>
+
       {/* Link Checker Section */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.1 }}
         className="bg-card rounded-xl p-6 border border-border"
       >
         <div className="flex items-center gap-3 mb-4">

@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Play, Share2, Star, Calendar, Film, Clock, Check } from "lucide-react";
+import { ArrowLeft, Play, Share2, Star, Calendar, Film, AlertCircle } from "lucide-react";
 import { motion } from "framer-motion";
 import MainLayout from "@/components/MainLayout";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,8 @@ const MovieDetails = () => {
   const { saveProgress, getProgress } = useContinueWatching();
   const [isPlaying, setIsPlaying] = useState(false);
   const [showFullDescription, setShowFullDescription] = useState(false);
+  const [videoError, setVideoError] = useState(false);
+  const [useIframe, setUseIframe] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
 
   const savedProgress = getProgress(id || "");
@@ -135,14 +137,38 @@ const MovieDetails = () => {
         {/* Video Player or Backdrop */}
         <div className="relative h-[50vh] md:h-[60vh]">
           {isPlaying && movie.streamUrl ? (
-            <div className="w-full h-full bg-black">
-              <video
-                ref={videoRef}
-                src={movie.streamUrl}
-                controls
-                autoPlay
-                className="w-full h-full"
-              />
+            <div className="w-full h-full bg-black relative">
+              {useIframe ? (
+                <iframe
+                  src={movie.streamUrl}
+                  className="w-full h-full border-0"
+                  allowFullScreen
+                  allow="autoplay; encrypted-media; fullscreen"
+                />
+              ) : (
+                <>
+                  <video
+                    ref={videoRef}
+                    src={movie.streamUrl}
+                    controls
+                    autoPlay
+                    className="w-full h-full"
+                    onError={() => {
+                      setVideoError(true);
+                      setUseIframe(true);
+                    }}
+                  />
+                  {videoError && !useIframe && (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80">
+                      <AlertCircle className="w-12 h-12 text-destructive mb-4" />
+                      <p className="text-muted-foreground mb-4">Video failed to load</p>
+                      <Button onClick={() => setUseIframe(true)}>
+                        Try Alternative Player
+                      </Button>
+                    </div>
+                  )}
+                </>
+              )}
             </div>
           ) : (
             <>
