@@ -56,10 +56,8 @@ const Index = () => {
       <WelcomeDialog />
       <HeroSlider movies={heroMovies} />
       
-      {/* Genre Chips - Positioned properly */}
-      <div className="sticky top-14 z-30">
-        <GenreChips onGenreSelect={setSelectedGenre} selectedGenre={selectedGenre} />
-      </div>
+      {/* Genre Chips */}
+      <GenreChips onGenreSelect={setSelectedGenre} selectedGenre={selectedGenre} />
 
       <div className="relative pb-6">
         {/* Filtered Content by Genre */}
