@@ -123,6 +123,15 @@ const MovieDetails = () => {
     ? movie.description 
     : movie.description?.slice(0, maxDescLength) + (isLongDescription ? "..." : "");
 
+  const proxiedStreamUrl = movie.streamUrl
+    ? `https://zfcsumtxuxgyxkabwatt.supabase.co/functions/v1/video-proxy?url=${encodeURIComponent(movie.streamUrl)}`
+    : "";
+
+  const startPlayback = () => {
+    setVideoError(false);
+    setUseIframe(false);
+    setIsPlaying(true);
+  };
   return (
     <MainLayout showBottomNav={false}>
       <div className="min-h-screen">
@@ -140,7 +149,8 @@ const MovieDetails = () => {
             <div className="w-full h-full bg-black relative">
               {useIframe ? (
                 <iframe
-                  src={movie.streamUrl}
+                  title={`${movie.title} player`}
+                  src={proxiedStreamUrl}
                   className="w-full h-full border-0"
                   allowFullScreen
                   allow="autoplay; encrypted-media; fullscreen"
@@ -155,20 +165,21 @@ const MovieDetails = () => {
                     className="w-full h-full"
                     onError={() => {
                       setVideoError(true);
-                      setUseIframe(true);
                     }}
                   >
-                    <source 
-                      src={`https://zfcsumtxuxgyxkabwatt.supabase.co/functions/v1/video-proxy?url=${encodeURIComponent(movie.streamUrl)}`} 
-                      type="video/mp4" 
-                    />
+                    <source src={proxiedStreamUrl} type="video/mp4" />
                     Your browser does not support the video tag.
                   </video>
-                  {videoError && !useIframe && (
+                  {videoError && (
                     <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80">
                       <AlertCircle className="w-12 h-12 text-destructive mb-4" />
                       <p className="text-muted-foreground mb-4">Video failed to load</p>
-                      <Button onClick={() => setUseIframe(true)}>
+                      <Button
+                        onClick={() => {
+                          setVideoError(false);
+                          setUseIframe(true);
+                        }}
+                      >
                         Try Alternative Player
                       </Button>
                     </div>
@@ -187,7 +198,7 @@ const MovieDetails = () => {
               
               {/* Play Button Overlay */}
               <button
-                onClick={() => setIsPlaying(true)}
+                onClick={startPlayback}
                 className="absolute inset-0 flex items-center justify-center"
               >
                 <motion.div
@@ -271,7 +282,7 @@ const MovieDetails = () => {
               <Button 
                 variant="hero" 
                 className="flex-1"
-                onClick={() => setIsPlaying(true)}
+                onClick={startPlayback}
               >
                 <Play className="w-5 h-5 fill-current" />
                 {savedProgress && savedProgress.progress > 0 ? "Resume" : "Play Now"}
