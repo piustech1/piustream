@@ -17,6 +17,7 @@ import Admin from "./pages/Admin";
 import Search from "./pages/Search";
 import Settings from "./pages/Settings";
 import Category from "./pages/Category";
+import Categories from "./pages/Categories";
 import AdultZone from "./pages/AdultZone";
 import NotFound from "./pages/NotFound";
 
@@ -43,6 +44,7 @@ const App = () => (
             <Route path="/search" element={<Search />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/category/:category" element={<Category />} />
+            <Route path="/categories" element={<Categories />} />
             <Route path="/adult" element={<AdultZone />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
