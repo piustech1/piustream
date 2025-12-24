@@ -152,9 +152,10 @@ const AdultZone = () => {
               <X className="w-5 h-5 text-white" />
             </button>
             <video
-              src={selectedMovie.streamUrl}
+              src={`https://zfcsumtxuxgyxkabwatt.supabase.co/functions/v1/video-proxy?url=${encodeURIComponent(selectedMovie.streamUrl)}`}
               controls
               autoPlay
+              playsInline
               className="w-full h-full object-contain"
             />
           </motion.div>
