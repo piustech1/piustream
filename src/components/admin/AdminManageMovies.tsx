@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Search, Trash2, Edit, Eye, Loader2, X, Save } from "lucide-react";
 import { ref, onValue, remove, update } from "firebase/database";
 import { database } from "@/lib/firebase";
@@ -23,17 +23,20 @@ const AdminManageMovies = () => {
   const [deleting, setDeleting] = useState<string | null>(null);
   const [editingMovie, setEditingMovie] = useState<Movie | null>(null);
   const [saving, setSaving] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
 
   useEffect(() => {
     const moviesRef = ref(database, "movies");
-    
+
     const unsubscribe = onValue(moviesRef, (snapshot) => {
       const data = snapshot.val();
       if (data) {
-        const moviesArray = Object.entries(data).map(([id, movie]) => ({
-          id,
-          ...(movie as Omit<Movie, "id">)
-        })).sort((a, b) => b.uploadDate - a.uploadDate);
+        const moviesArray = Object.entries(data)
+          .map(([id, movie]) => ({
+            id,
+            ...(movie as Omit<Movie, "id">),
+          }))
+          .sort((a, b) => b.uploadDate - a.uploadDate);
         setMovies(moviesArray);
       } else {
         setMovies([]);
@@ -44,9 +47,32 @@ const AdminManageMovies = () => {
     return () => unsubscribe();
   }, []);
 
+  const isWasabiUrl = (url?: string) => {
+    if (!url) return false;
+    return /wasabisys\.com/i.test(url);
+  };
+
+  const movieUsesWasabi = (movie: Movie) => {
+    if (isWasabiUrl(movie.streamUrl)) return true;
+
+    if (movie.isSeries && movie.episodes) {
+      return Object.values(movie.episodes).some((season) =>
+        Object.values(season).some((ep) => isWasabiUrl(ep.streamUrl))
+      );
+    }
+
+    return false;
+  };
+
+  const wasabiMovies = useMemo(
+    () => movies.filter(movieUsesWasabi),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [movies]
+  );
+
   const handleDelete = async (movieId: string) => {
     if (!confirm("Are you sure you want to delete this movie?")) return;
-    
+
     setDeleting(movieId);
     try {
       await remove(ref(database, `movies/${movieId}`));
@@ -55,6 +81,41 @@ const AdminManageMovies = () => {
       toast({ title: "Failed to delete movie", variant: "destructive" });
     } finally {
       setDeleting(null);
+    }
+  };
+
+  const handleDeleteWasabi = async () => {
+    if (wasabiMovies.length === 0) {
+      toast({ title: "No Wasabi movies found" });
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `⚠️ This will permanently delete ${wasabiMovies.length} movie(s)/series that use Wasabi stream links. Continue?`
+    );
+    if (!confirmed) return;
+
+    const typed = window.prompt(
+      `Type DELETE to confirm deleting ${wasabiMovies.length} item(s):`
+    );
+    if (typed !== "DELETE") {
+      toast({ title: "Deletion cancelled" });
+      return;
+    }
+
+    setBulkDeleting(true);
+    try {
+      await Promise.all(
+        wasabiMovies.map((m) => remove(ref(database, `movies/${m.id}`)))
+      );
+      toast({
+        title: "Deleted Wasabi movies",
+        description: `${wasabiMovies.length} item(s) removed.`,
+      });
+    } catch (error) {
+      toast({ title: "Failed to delete Wasabi movies", variant: "destructive" });
+    } finally {
+      setBulkDeleting(false);
     }
   };
 
@@ -78,7 +139,7 @@ const AdminManageMovies = () => {
 
   const handleEditSave = async () => {
     if (!editingMovie) return;
-    
+
     setSaving(true);
     try {
       const { id, ...movieData } = editingMovie;
@@ -97,9 +158,10 @@ const AdminManageMovies = () => {
     setEditingMovie({ ...editingMovie, [field]: value });
   };
 
-  const filteredMovies = movies.filter(movie => {
-    const matchesSearch = movie.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          movie.vj?.toLowerCase().includes(searchQuery.toLowerCase());
+  const filteredMovies = movies.filter((movie) => {
+    const matchesSearch =
+      movie.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      movie.vj?.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesSection = filterSection === "all" || movie.section === filterSection;
     return matchesSearch && matchesSection;
   });
