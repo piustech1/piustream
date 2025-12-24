@@ -31,7 +31,7 @@ const ContentRow = ({ title, icon, movies, seeMoreLink }: ContentRowProps) => {
         )}
       </div>
       
-      <div className="flex gap-3 overflow-x-auto scrollbar-hide px-4">
+      <div className="flex gap-2.5 overflow-x-auto scrollbar-hide px-4">
         {movies.map((movie, index) => (
           <MovieCard key={movie.id} movie={movie} index={index} />
         ))}
