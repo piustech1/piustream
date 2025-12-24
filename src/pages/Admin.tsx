@@ -10,16 +10,21 @@ import {
   Plus,
   MessageSquare,
   Settings,
+  User,
+  List,
 } from "lucide-react";
 import AdminAddMovie from "@/components/admin/AdminAddMovie";
+import AdminAddSeries from "@/components/admin/AdminAddSeries";
 import AdminManageMovies from "@/components/admin/AdminManageMovies";
+import AdminManageSeries from "@/components/admin/AdminManageSeries";
+import AdminManageVJs from "@/components/admin/AdminManageVJs";
 import AdminNotifications from "@/components/admin/AdminNotifications";
 import AdminRequests from "@/components/admin/AdminRequests";
 import AdminUsers from "@/components/admin/AdminUsers";
 import AdminDashboard from "@/components/admin/AdminDashboard";
 import AdminSettings from "@/components/admin/AdminSettings";
 
-type AdminSection = "dashboard" | "add-movie" | "add-series" | "manage-movies" | "requests" | "notifications" | "users" | "settings";
+type AdminSection = "dashboard" | "add-movie" | "add-series" | "manage-movies" | "manage-series" | "manage-vjs" | "requests" | "notifications" | "users" | "settings";
 
 const Admin = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -30,6 +35,8 @@ const Admin = () => {
     { id: "add-movie", icon: Plus, label: "Add Movie" },
     { id: "add-series", icon: Tv, label: "Add Series" },
     { id: "manage-movies", icon: Film, label: "Manage Movies" },
+    { id: "manage-series", icon: List, label: "Manage Series" },
+    { id: "manage-vjs", icon: User, label: "Manage VJs" },
     { id: "requests", icon: MessageSquare, label: "Movie Requests" },
     { id: "notifications", icon: Bell, label: "Notifications" },
     { id: "users", icon: Users, label: "Users" },
@@ -41,9 +48,13 @@ const Admin = () => {
       case "add-movie":
         return <AdminAddMovie isSeries={false} />;
       case "add-series":
-        return <AdminAddMovie isSeries={true} />;
+        return <AdminAddSeries />;
       case "manage-movies":
         return <AdminManageMovies />;
+      case "manage-series":
+        return <AdminManageSeries />;
+      case "manage-vjs":
+        return <AdminManageVJs />;
       case "requests":
         return <AdminRequests />;
       case "notifications":
