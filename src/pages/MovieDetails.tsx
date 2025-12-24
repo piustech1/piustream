@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Play, Share2, Star, Calendar, Film, AlertCircle } from "lucide-react";
+import { ArrowLeft, Play, Share2, Star, Calendar, Film, AlertCircle, Download, ChevronDown } from "lucide-react";
 import { motion } from "framer-motion";
 import MainLayout from "@/components/MainLayout";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,12 @@ import { useMovie, useMovies } from "@/hooks/useMovies";
 import { useContinueWatching } from "@/hooks/useContinueWatching";
 import { toast } from "sonner";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 interface SelectedEpisode {
   season: string;
@@ -29,9 +35,31 @@ const MovieDetails = () => {
   const [videoError, setVideoError] = useState(false);
   const [useIframe, setUseIframe] = useState(false);
   const [selectedEpisode, setSelectedEpisode] = useState<SelectedEpisode | null>(null);
+  const [selectedSeason, setSelectedSeason] = useState<string | null>(null);
+  const [isDownloading, setIsDownloading] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
 
   const savedProgress = getProgress(id || "");
+
+  // Set default season when movie loads
+  useEffect(() => {
+    if (movie?.isSeries && movie.episodes) {
+      const seasons = Object.keys(movie.episodes);
+      if (seasons.length > 0 && !selectedSeason) {
+        setSelectedSeason(seasons[0]);
+      }
+    }
+  }, [movie, selectedSeason]);
+
+  // Stop video when navigating away or selecting new content
+  useEffect(() => {
+    return () => {
+      if (videoRef.current) {
+        videoRef.current.pause();
+        videoRef.current.src = "";
+      }
+    };
+  }, [id]);
 
   // Save progress periodically
   useEffect(() => {
@@ -48,7 +76,12 @@ const MovieDetails = () => {
           movie.backdrop,
           video.currentTime,
           video.duration,
-          movie.isSeries
+          movie.isSeries,
+          selectedEpisode ? {
+            season: selectedEpisode.season,
+            episode: selectedEpisode.episodeKey,
+            title: selectedEpisode.title
+          } : undefined
         );
       }
     };
@@ -68,7 +101,7 @@ const MovieDetails = () => {
       video.removeEventListener("pause", handleTimeUpdate);
       video.removeEventListener("ended", handleTimeUpdate);
     };
-  }, [isPlaying, movie, saveProgress]);
+  }, [isPlaying, movie, saveProgress, selectedEpisode]);
 
   // Resume from saved position
   useEffect(() => {
@@ -94,11 +127,49 @@ const MovieDetails = () => {
     }
   };
 
+  const handleDownload = async () => {
+    const streamUrl = selectedEpisode?.streamUrl || movie?.streamUrl;
+    if (!streamUrl) {
+      toast.error("No video available to download");
+      return;
+    }
+
+    setIsDownloading(true);
+    toast.info("Starting download...", { description: "This may take a moment" });
+
+    try {
+      const response = await fetch(streamUrl);
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${movie?.title}${selectedEpisode ? ` - ${selectedEpisode.title}` : ""}.mp4`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      toast.success("Download started!");
+    } catch (error) {
+      // Fallback: open in new tab
+      window.open(streamUrl, "_blank");
+      toast.info("Opening video in new tab for download");
+    } finally {
+      setIsDownloading(false);
+    }
+  };
+
   const handleEpisodeSelect = (
     season: string,
     episodeKey: string,
     episode: { title: string; streamUrl: string; backdrop?: string }
   ) => {
+    // Stop current video if playing
+    if (videoRef.current) {
+      videoRef.current.pause();
+      videoRef.current.src = "";
+    }
+    setIsPlaying(false);
+
     const episodeTitle = episode.title || `Episode ${episodeKey.replace("episode_", "")}`;
     setSelectedEpisode({
       season,
@@ -107,7 +178,6 @@ const MovieDetails = () => {
       streamUrl: episode.streamUrl,
       backdrop: episode.backdrop,
     });
-    setIsPlaying(false);
     setVideoError(false);
     setUseIframe(false);
     toast.success(`Selected: ${episodeTitle}`, {
@@ -163,10 +233,19 @@ const MovieDetails = () => {
     : "";
 
   const startPlayback = () => {
+    // Stop any currently playing video first
+    if (videoRef.current) {
+      videoRef.current.pause();
+      videoRef.current.src = "";
+    }
     setVideoError(false);
     setUseIframe(false);
     setIsPlaying(true);
   };
+
+  // Get seasons list for dropdown
+  const seasons = movie?.episodes ? Object.keys(movie.episodes) : [];
+  const currentSeasonEpisodes = selectedSeason && movie?.episodes ? movie.episodes[selectedSeason] : {};
 
   return (
     <MainLayout>
@@ -338,6 +417,15 @@ const MovieDetails = () => {
                     ? "Resume" 
                     : "Play Now"}
               </Button>
+              <Button 
+                variant="outline" 
+                size="icon" 
+                className="w-12 h-12" 
+                onClick={handleDownload}
+                disabled={isDownloading}
+              >
+                <Download className={`w-5 h-5 ${isDownloading ? "animate-pulse" : ""}`} />
+              </Button>
               <Button variant="outline" size="icon" className="w-12 h-12" onClick={handleShare}>
                 <Share2 className="w-5 h-5" />
               </Button>
@@ -364,71 +452,115 @@ const MovieDetails = () => {
               </div>
             )}
 
-            {/* Episodes Horizontal Slider (for series) */}
+            {/* Episodes Section with Season Selector (for series) */}
             {movie.isSeries && movie.episodes && (
               <div className="mb-6">
-                <h3 className="text-lg font-bold text-foreground mb-3">Episodes</h3>
-                {Object.entries(movie.episodes).map(([season, episodes]) => (
-                  <div key={season} className="mb-4">
-                    <h4 className="text-sm font-semibold text-muted-foreground mb-3 uppercase">
-                      {season.replace("_", " ")}
-                    </h4>
-                    <ScrollArea className="w-full whitespace-nowrap">
-                      <div className="flex gap-3 pb-4">
-                        {Object.entries(episodes).map(([epKey, episode]) => {
-                          const isSelected = selectedEpisode?.episodeKey === epKey && selectedEpisode?.season === season;
-                          const episodeTitle = episode.title || `Episode ${epKey.replace("episode_", "")}`;
-                          
-                          return (
-                            <motion.button
-                              key={epKey}
-                              whileTap={{ scale: 0.95 }}
-                              onClick={() => handleEpisodeSelect(season, epKey, episode)}
-                              className={`relative flex-shrink-0 w-48 rounded-xl overflow-hidden border-2 transition-all ${
-                                isSelected 
-                                  ? "border-primary shadow-lg shadow-primary/30" 
-                                  : "border-transparent hover:border-muted"
-                              }`}
-                            >
-                              <div className="aspect-video relative bg-muted">
-                                <img
-                                  src={episode.backdrop || movie.backdrop || movie.poster}
-                                  alt={episodeTitle}
-                                  className="w-full h-full object-cover"
-                                />
-                                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-                                <div className="absolute inset-0 flex items-center justify-center">
-                                  <div className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors ${
-                                    isSelected ? "bg-primary" : "bg-white/20 backdrop-blur-sm"
-                                  }`}>
-                                    <Play className={`w-4 h-4 fill-current ml-0.5 ${
-                                      isSelected ? "text-primary-foreground" : "text-white"
-                                    }`} />
-                                  </div>
-                                </div>
-                                {isSelected && (
-                                  <div className="absolute top-2 right-2">
-                                    <span className="px-2 py-0.5 bg-primary text-primary-foreground text-[10px] font-bold rounded">
-                                      SELECTED
-                                    </span>
-                                  </div>
-                                )}
-                              </div>
-                              <div className="p-2 bg-card">
-                                <p className={`text-sm font-medium truncate ${
-                                  isSelected ? "text-primary" : "text-foreground"
-                                }`}>
-                                  {episodeTitle}
-                                </p>
-                              </div>
-                            </motion.button>
-                          );
-                        })}
-                      </div>
-                      <ScrollBar orientation="horizontal" />
-                    </ScrollArea>
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-lg font-bold text-foreground">Episodes</h3>
+                  
+                  {/* Season Selector Dropdown */}
+                  {seasons.length > 1 && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="sm" className="gap-2">
+                          {selectedSeason?.replace("_", " ") || "Select Season"}
+                          <ChevronDown className="w-4 h-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        {seasons.map((season) => (
+                          <DropdownMenuItem
+                            key={season}
+                            onClick={() => setSelectedSeason(season)}
+                            className={selectedSeason === season ? "bg-primary/20" : ""}
+                          >
+                            <span className="capitalize">{season.replace("_", " ")}</span>
+                            <span className="ml-2 text-muted-foreground text-xs">
+                              ({Object.keys(movie.episodes![season]).length} eps)
+                            </span>
+                          </DropdownMenuItem>
+                        ))}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
+                </div>
+
+                {/* Season Tabs for quick switching */}
+                {seasons.length > 1 && (
+                  <div className="flex gap-2 mb-4 overflow-x-auto pb-2">
+                    {seasons.map((season) => (
+                      <button
+                        key={season}
+                        onClick={() => setSelectedSeason(season)}
+                        className={`px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${
+                          selectedSeason === season
+                            ? "bg-primary text-primary-foreground"
+                            : "bg-muted text-muted-foreground hover:bg-muted/80"
+                        }`}
+                      >
+                        {season.replace("_", " ")}
+                      </button>
+                    ))}
                   </div>
-                ))}
+                )}
+
+                {/* Episodes for selected season */}
+                {selectedSeason && currentSeasonEpisodes && (
+                  <ScrollArea className="w-full whitespace-nowrap">
+                    <div className="flex gap-3 pb-4">
+                      {Object.entries(currentSeasonEpisodes).map(([epKey, episode]) => {
+                        const isSelected = selectedEpisode?.episodeKey === epKey && selectedEpisode?.season === selectedSeason;
+                        const episodeTitle = episode.title || `Episode ${epKey.replace("episode_", "")}`;
+                        
+                        return (
+                          <motion.button
+                            key={epKey}
+                            whileTap={{ scale: 0.95 }}
+                            onClick={() => handleEpisodeSelect(selectedSeason, epKey, episode)}
+                            className={`relative flex-shrink-0 w-48 rounded-xl overflow-hidden border-2 transition-all ${
+                              isSelected 
+                                ? "border-primary shadow-lg shadow-primary/30" 
+                                : "border-transparent hover:border-muted"
+                            }`}
+                          >
+                            <div className="aspect-video relative bg-muted">
+                              <img
+                                src={episode.backdrop || movie.backdrop || movie.poster}
+                                alt={episodeTitle}
+                                className="w-full h-full object-cover"
+                              />
+                              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+                              <div className="absolute inset-0 flex items-center justify-center">
+                                <div className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors ${
+                                  isSelected ? "bg-primary" : "bg-white/20 backdrop-blur-sm"
+                                }`}>
+                                  <Play className={`w-4 h-4 fill-current ml-0.5 ${
+                                    isSelected ? "text-primary-foreground" : "text-white"
+                                  }`} />
+                                </div>
+                              </div>
+                              {isSelected && (
+                                <div className="absolute top-2 right-2">
+                                  <span className="px-2 py-0.5 bg-primary text-primary-foreground text-[10px] font-bold rounded">
+                                    SELECTED
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                            <div className="p-2 bg-card">
+                              <p className={`text-sm font-medium truncate ${
+                                isSelected ? "text-primary" : "text-foreground"
+                              }`}>
+                                {episodeTitle}
+                              </p>
+                            </div>
+                          </motion.button>
+                        );
+                      })}
+                    </div>
+                    <ScrollBar orientation="horizontal" />
+                  </ScrollArea>
+                )}
               </div>
             )}
 
