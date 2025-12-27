@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Download, Trash2, Play, AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
+import { Download, Trash2, Play, AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import MainLayout from "@/components/MainLayout";
 import { Button } from "@/components/ui/button";
@@ -89,25 +89,15 @@ const Downloads = () => {
 
   return (
     <MainLayout>
-      <div className="min-h-screen bg-background pb-24">
+      <div className="min-h-screen bg-background pb-24 pt-16">
         {/* Header */}
-        <div className="sticky top-0 z-40 bg-background/95 backdrop-blur-lg border-b border-border">
+        <div className="sticky top-16 z-40 bg-background/95 backdrop-blur-lg border-b border-border">
           <div className="flex items-center justify-between p-4">
-            <div className="flex items-center gap-3">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => navigate(-1)}
-                className="shrink-0"
-              >
-                <ArrowLeft className="w-5 h-5" />
-              </Button>
-              <div>
-                <h1 className="text-xl font-bold">Downloads</h1>
-                <p className="text-xs text-muted-foreground">
-                  {downloads.length} {downloads.length === 1 ? "item" : "items"}
-                </p>
-              </div>
+            <div>
+              <h1 className="text-xl font-bold">Downloads</h1>
+              <p className="text-xs text-muted-foreground">
+                {downloads.length} {downloads.length === 1 ? "item" : "items"}
+              </p>
             </div>
 
             {downloads.length > 0 && (
