@@ -1,41 +1,11 @@
 import { Search, Film, Bell, Lock } from "lucide-react";
-import { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ref, onValue } from "firebase/database";
-import { database } from "@/lib/firebase";
-
-interface Notification {
-  id: string;
-  read?: boolean;
-}
+import { useNotifications } from "@/hooks/useNotifications";
 
 const TopNav = () => {
-  const [unreadCount, setUnreadCount] = useState(0);
+  const { unreadCount } = useNotifications();
   const navigate = useNavigate();
-
-  // Fetch unread notifications count
-  useEffect(() => {
-    const notificationsRef = ref(database, "notifications");
-    
-    const unsubscribe = onValue(notificationsRef, (snapshot) => {
-      const data = snapshot.val();
-      if (data) {
-        // Count notifications that aren't marked as read
-        const notifications = Object.entries(data).map(([id, notif]) => ({
-          id,
-          ...(notif as object)
-        })) as Notification[];
-        
-        // For simplicity, count all as unread (you can add read/unread tracking)
-        setUnreadCount(notifications.length);
-      } else {
-        setUnreadCount(0);
-      }
-    });
-
-    return () => unsubscribe();
-  }, []);
 
   return (
     <header className="fixed top-0 left-0 right-0 z-50 bg-gradient-to-b from-background via-background/80 to-transparent">

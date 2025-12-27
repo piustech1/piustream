@@ -1,14 +1,16 @@
 import { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowLeft, Grid, Filter, ChevronRight } from "lucide-react";
+import { ArrowLeft, Grid, Filter, ChevronRight, User } from "lucide-react";
 import MainLayout from "@/components/MainLayout";
+import MovieCard from "@/components/MovieCard";
 import { useMovies } from "@/hooks/useMovies";
 
 const Categories = () => {
   const navigate = useNavigate();
   const { movies, loading } = useMovies();
   const [selectedGenre, setSelectedGenre] = useState<string | null>(null);
+  const [selectedVj, setSelectedVj] = useState<string | null>(null);
 
   // Extract all unique genres and count movies per genre
   const genreStats = useMemo(() => {
@@ -16,7 +18,6 @@ const Categories = () => {
     
     movies.forEach(movie => {
       if (movie.genre) {
-        // Handle comma-separated genres
         const genres = movie.genre.split(",").map(g => g.trim());
         genres.forEach(genre => {
           if (genre) {
@@ -27,17 +28,32 @@ const Categories = () => {
     });
 
     return Object.entries(stats)
-      .sort((a, b) => b[1] - a[1]) // Sort by count descending
+      .sort((a, b) => b[1] - a[1])
       .map(([genre, count]) => ({ genre, count }));
   }, [movies]);
 
-  // Filter movies by selected genre
+  // Extract all unique VJs
+  const vjs = useMemo(() => {
+    const allVjs = movies.map(m => m.vj).filter(Boolean) as string[];
+    return Array.from(new Set(allVjs)).sort();
+  }, [movies]);
+
+  // Filter movies by selected genre and VJ
   const filteredMovies = useMemo(() => {
-    if (!selectedGenre) return [];
-    return movies.filter(movie => 
-      movie.genre?.toLowerCase().includes(selectedGenre.toLowerCase())
-    );
-  }, [movies, selectedGenre]);
+    let result = movies;
+    
+    if (selectedGenre) {
+      result = result.filter(movie => 
+        movie.genre?.toLowerCase().includes(selectedGenre.toLowerCase())
+      );
+    }
+    
+    if (selectedVj) {
+      result = result.filter(movie => movie.vj === selectedVj);
+    }
+    
+    return result;
+  }, [movies, selectedGenre, selectedVj]);
 
   // Get a backdrop for each genre (first movie with that genre)
   const getGenreBackdrop = (genre: string) => {
@@ -45,11 +61,16 @@ const Categories = () => {
     return movie?.backdrop || movie?.poster;
   };
 
+  const handleClearFilters = () => {
+    setSelectedGenre(null);
+    setSelectedVj(null);
+  };
+
   return (
     <MainLayout>
       <div className="min-h-screen pt-16 pb-24">
         {/* Header */}
-        <div className="px-4 mb-6">
+        <div className="px-4 mb-4">
           <div className="flex items-center gap-3 mb-4">
             <button
               onClick={() => navigate(-1)}
@@ -66,6 +87,36 @@ const Categories = () => {
             Browse {genreStats.length} genres • {movies.length} total titles
           </p>
         </div>
+
+        {/* VJ Filter Dropdown */}
+        {vjs.length > 0 && (
+          <div className="px-4 mb-4">
+            <div className="flex items-center gap-3 flex-wrap">
+              <div className="flex items-center gap-2">
+                <User className="w-4 h-4 text-primary" />
+                <select
+                  value={selectedVj || ""}
+                  onChange={(e) => setSelectedVj(e.target.value || null)}
+                  className="bg-muted border border-border rounded-lg px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 min-w-[150px]"
+                >
+                  <option value="">All VJs</option>
+                  {vjs.map((vj) => (
+                    <option key={vj} value={vj}>{vj}</option>
+                  ))}
+                </select>
+              </div>
+              
+              {(selectedGenre || selectedVj) && (
+                <button
+                  onClick={handleClearFilters}
+                  className="text-xs text-primary hover:underline"
+                >
+                  Clear filters
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Genre Grid */}
         <div className="px-4">
@@ -97,25 +148,26 @@ const Categories = () => {
               </h2>
               <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3">
                 {filteredMovies.map((movie, index) => (
-                  <motion.div
-                    key={movie.id}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: index * 0.05 }}
-                    onClick={() => navigate(`/movie/${movie.id}`)}
-                    className="cursor-pointer group"
-                  >
-                    <div className="relative aspect-[2/3] rounded-xl overflow-hidden mb-2">
-                      <img
-                        src={movie.poster || movie.backdrop}
-                        alt={movie.title}
-                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                    </div>
-                    <p className="text-xs font-medium text-foreground line-clamp-2">{movie.title}</p>
-                    <p className="text-xs text-muted-foreground">{movie.year}</p>
-                  </motion.div>
+                  <MovieCard key={movie.id} movie={movie} index={index} />
+                ))}
+              </div>
+            </motion.div>
+          ) : selectedVj ? (
+            // Show movies filtered by VJ only
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+            >
+              <h2 className="text-lg font-bold text-foreground mb-3 flex items-center gap-2">
+                <User className="w-5 h-5 text-primary" />
+                {selectedVj}
+                <span className="text-sm text-muted-foreground font-normal">
+                  ({filteredMovies.length} titles)
+                </span>
+              </h2>
+              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3">
+                {filteredMovies.map((movie, index) => (
+                  <MovieCard key={movie.id} movie={movie} index={index} />
                 ))}
               </div>
             </motion.div>

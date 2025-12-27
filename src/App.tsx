@@ -20,6 +20,10 @@ import Category from "./pages/Category";
 import Categories from "./pages/Categories";
 import AdultZone from "./pages/AdultZone";
 import Downloads from "./pages/Downloads";
+import PrivacyPolicy from "./pages/legal/PrivacyPolicy";
+import TermsOfService from "./pages/legal/TermsOfService";
+import Disclaimer from "./pages/legal/Disclaimer";
+import Copyright from "./pages/legal/Copyright";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -48,6 +52,10 @@ const App = () => (
             <Route path="/categories" element={<Categories />} />
             <Route path="/adult" element={<AdultZone />} />
             <Route path="/downloads" element={<Downloads />} />
+            <Route path="/privacy" element={<PrivacyPolicy />} />
+            <Route path="/terms" element={<TermsOfService />} />
+            <Route path="/disclaimer" element={<Disclaimer />} />
+            <Route path="/copyright" element={<Copyright />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>
