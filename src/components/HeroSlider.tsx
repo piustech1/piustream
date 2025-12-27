@@ -9,7 +9,9 @@ interface HeroSliderProps {
   movies: Movie[];
 }
 
-const HeroSlider = ({ movies }: HeroSliderProps) => {
+const HeroSlider = ({ movies: inputMovies }: HeroSliderProps) => {
+  // Sort movies by uploadDate (newest first) so hero shows recently uploaded movies
+  const movies = [...inputMovies].sort((a, b) => (b.uploadDate || 0) - (a.uploadDate || 0));
   const [currentIndex, setCurrentIndex] = useState(0);
   const navigate = useNavigate();
 
