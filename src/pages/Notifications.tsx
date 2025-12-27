@@ -1,40 +1,22 @@
-import { useState, useEffect } from "react";
+import { useEffect } from "react";
 import { motion } from "framer-motion";
-import { Bell, Check, Trash2 } from "lucide-react";
-import { ref, onValue } from "firebase/database";
-import { database } from "@/lib/firebase";
+import { Bell, CheckCheck } from "lucide-react";
 import MainLayout from "@/components/MainLayout";
-
-interface Notification {
-  id: string;
-  title: string;
-  message: string;
-  timestamp: number;
-}
+import { useNotifications } from "@/hooks/useNotifications";
+import { Button } from "@/components/ui/button";
 
 const Notifications = () => {
-  const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { notifications, loading, unreadCount, markAsRead, markAllAsRead } = useNotifications();
 
+  // Mark all as read when user views this page
   useEffect(() => {
-    const notificationsRef = ref(database, "notifications");
-    
-    const unsubscribe = onValue(notificationsRef, (snapshot) => {
-      const data = snapshot.val();
-      if (data) {
-        const notificationsArray = Object.entries(data).map(([id, notification]) => ({
-          id,
-          ...(notification as Omit<Notification, "id">)
-        })).sort((a, b) => b.timestamp - a.timestamp);
-        setNotifications(notificationsArray);
-      } else {
-        setNotifications([]);
-      }
-      setLoading(false);
-    });
-
-    return () => unsubscribe();
-  }, []);
+    if (unreadCount > 0 && !loading) {
+      const timer = setTimeout(() => {
+        markAllAsRead();
+      }, 1500); // Mark as read after 1.5 seconds of viewing
+      return () => clearTimeout(timer);
+    }
+  }, [unreadCount, loading, markAllAsRead]);
 
   const formatTime = (timestamp: number) => {
     const diff = Date.now() - timestamp;
@@ -51,7 +33,20 @@ const Notifications = () => {
   return (
     <MainLayout>
       <div className="pt-16 pb-8 px-4">
-        <h1 className="text-2xl font-bold text-foreground mb-6">Notifications</h1>
+        <div className="flex items-center justify-between mb-6">
+          <h1 className="text-2xl font-bold text-foreground">Notifications</h1>
+          {unreadCount > 0 && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={markAllAsRead}
+              className="text-xs text-primary hover:text-primary/80"
+            >
+              <CheckCheck className="w-4 h-4 mr-1" />
+              Mark all read
+            </Button>
+          )}
+        </div>
 
         {loading ? (
           <div className="space-y-3">
@@ -81,16 +76,28 @@ const Notifications = () => {
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: index * 0.05 }}
-                className="p-4 bg-card rounded-xl"
+                onClick={() => !notification.read && markAsRead(notification.id)}
+                className={`p-4 rounded-xl cursor-pointer transition-colors ${
+                  notification.read 
+                    ? "bg-card" 
+                    : "bg-primary/10 border border-primary/20"
+                }`}
               >
                 <div className="flex items-start gap-3">
-                  <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center flex-shrink-0">
-                    <Bell className="w-5 h-5 text-primary" />
+                  <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${
+                    notification.read ? "bg-muted" : "bg-primary/20"
+                  }`}>
+                    <Bell className={`w-5 h-5 ${notification.read ? "text-muted-foreground" : "text-primary"}`} />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <h3 className="text-sm font-semibold text-foreground">
-                      {notification.title}
-                    </h3>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-sm font-semibold text-foreground">
+                        {notification.title}
+                      </h3>
+                      {!notification.read && (
+                        <span className="w-2 h-2 rounded-full bg-primary flex-shrink-0" />
+                      )}
+                    </div>
                     <p className="text-sm text-muted-foreground mt-1">
                       {notification.message}
                     </p>

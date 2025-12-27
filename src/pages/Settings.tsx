@@ -73,6 +73,26 @@ const Settings = () => {
       ],
     },
     {
+      title: "Trust & Legal",
+      items: [
+        {
+          icon: Shield,
+          label: "Privacy Policy",
+          onClick: () => navigate("/privacy"),
+        },
+        {
+          icon: Info,
+          label: "Terms of Service",
+          onClick: () => navigate("/terms"),
+        },
+        {
+          icon: HelpCircle,
+          label: "Disclaimer",
+          onClick: () => navigate("/disclaimer"),
+        },
+      ],
+    },
+    {
       title: "About",
       items: [
         {
@@ -82,13 +102,8 @@ const Settings = () => {
         },
         {
           icon: Shield,
-          label: "Privacy Policy",
-          onClick: () => toast.info("Privacy Policy coming soon"),
-        },
-        {
-          icon: HelpCircle,
-          label: "Help & FAQ",
-          onClick: () => toast.info("Help section coming soon"),
+          label: "Copyright Notice",
+          onClick: () => navigate("/copyright"),
         },
       ],
     },

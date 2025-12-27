@@ -57,13 +57,13 @@ const MovieCard = ({ movie, index = 0 }: MovieCardProps) => {
         {/* Badges */}
         <div className="absolute top-1.5 left-1.5 flex flex-col gap-1">
           {movie.vj && (
-            <span className="px-1 py-0.5 bg-secondary/90 text-secondary-foreground text-[9px] font-bold rounded">
-              VJ
+            <span className="px-1.5 py-0.5 bg-gradient-to-r from-amber-500 to-orange-500 text-white text-[8px] font-bold rounded shadow-lg uppercase tracking-wide">
+              {movie.vj}
             </span>
           )}
           {movie.isSeries && (
-            <span className="px-1 py-0.5 bg-blue-500/90 text-white text-[9px] font-bold rounded">
-              SERIES
+            <span className="px-1.5 py-0.5 bg-gradient-to-r from-blue-500 to-indigo-500 text-white text-[8px] font-bold rounded shadow-lg uppercase">
+              Series
             </span>
           )}
         </div>
