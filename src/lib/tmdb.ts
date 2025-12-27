@@ -15,7 +15,26 @@ export interface TMDBMovie {
   genre_ids: number[];
 }
 
+export interface TMDBSeasonInfo {
+  season_number: number;
+  episode_count: number;
+  name: string;
+  poster_path: string | null;
+}
+
+export interface TMDBTVShowDetails {
+  id: number;
+  name: string;
+  overview: string;
+  first_air_date: string;
+  poster_path: string | null;
+  backdrop_path: string | null;
+  genres: { id: number; name: string }[];
+  seasons: TMDBSeasonInfo[];
+}
+
 export interface TMDBSeason {
+  season_number: number;
   episodes: TMDBEpisode[];
 }
 

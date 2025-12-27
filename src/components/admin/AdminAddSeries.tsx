@@ -1,50 +1,61 @@
 import { useState } from "react";
-import { Search, Loader2, Plus, Trash2, ChevronDown, ChevronUp, Tv } from "lucide-react";
+import { Search, Loader2, Tv, Check, Film, Info } from "lucide-react";
 import { ref, push, set } from "firebase/database";
 import { database } from "@/lib/firebase";
-import { searchTVShows, getImageUrl, TMDBMovie } from "@/lib/tmdb";
+import { 
+  searchTVShows, 
+  getTVShowDetails, 
+  getSeasonEpisodes, 
+  getImageUrl, 
+  TMDBMovie, 
+  TMDBTVShowDetails, 
+  TMDBEpisode 
+} from "@/lib/tmdb";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
-interface Episode {
-  title: string;
+interface EpisodeWithUrl extends TMDBEpisode {
   streamUrl: string;
-  backdrop: string;
-}
-
-interface Season {
-  episodes: { [key: string]: Episode };
 }
 
 const AdminAddSeries = () => {
+  // Search state
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<TMDBMovie[]>([]);
   const [searching, setSearching] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [expandedSeasons, setExpandedSeasons] = useState<string[]>(["season_1"]);
   
-  const [formData, setFormData] = useState({
-    title: "",
-    description: "",
-    year: "",
-    genre: "",
-    rating: "★★★★☆",
-    vj: "",
-    poster: "",
-    backdrop: "",
-    section: "popular",
-    featured: false,
-    trending: false,
-  });
-
-  const [seasons, setSeasons] = useState<{ [key: string]: Season }>({
-    season_1: { episodes: {} }
-  });
+  // Selected series state
+  const [selectedShow, setSelectedShow] = useState<TMDBTVShowDetails | null>(null);
+  const [loadingDetails, setLoadingDetails] = useState(false);
+  
+  // Season selection state
+  const [selectedSeasonNumber, setSelectedSeasonNumber] = useState<number | null>(null);
+  const [loadingEpisodes, setLoadingEpisodes] = useState(false);
+  const [episodes, setEpisodes] = useState<EpisodeWithUrl[]>([]);
+  
+  // Form state
+  const [vj, setVj] = useState("");
+  const [genre, setGenre] = useState("");
+  const [section, setSection] = useState("popular");
+  const [featured, setFeatured] = useState(false);
+  const [trending, setTrending] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const handleSearch = async () => {
     if (!searchQuery.trim()) return;
     
     setSearching(true);
+    setSelectedShow(null);
+    setSelectedSeasonNumber(null);
+    setEpisodes([]);
+    
     try {
       const results = await searchTVShows(searchQuery);
       setSearchResults(results.slice(0, 10));
@@ -55,105 +66,94 @@ const AdminAddSeries = () => {
     }
   };
 
-  const selectFromTMDB = (item: TMDBMovie) => {
-    setFormData({
-      ...formData,
-      title: item.name || item.title || "",
-      description: item.overview,
-      year: (item.first_air_date || item.release_date || "").substring(0, 4),
-      poster: getImageUrl(item.poster_path, "w500"),
-      backdrop: getImageUrl(item.backdrop_path, "w1280"),
-    });
+  const handleSelectShow = async (item: TMDBMovie) => {
+    setLoadingDetails(true);
     setSearchResults([]);
     setSearchQuery("");
-  };
-
-  const addSeason = () => {
-    const seasonNumber = Object.keys(seasons).length + 1;
-    const seasonKey = `season_${seasonNumber}`;
-    setSeasons({
-      ...seasons,
-      [seasonKey]: { episodes: {} }
-    });
-    setExpandedSeasons([...expandedSeasons, seasonKey]);
-  };
-
-  const removeSeason = (seasonKey: string) => {
-    if (Object.keys(seasons).length === 1) {
-      toast({ title: "Must have at least one season", variant: "destructive" });
-      return;
-    }
-    const newSeasons = { ...seasons };
-    delete newSeasons[seasonKey];
-    setSeasons(newSeasons);
-    setExpandedSeasons(expandedSeasons.filter(s => s !== seasonKey));
-  };
-
-  const addEpisode = (seasonKey: string) => {
-    const episodeNumber = Object.keys(seasons[seasonKey].episodes).length + 1;
-    const episodeKey = `episode_${episodeNumber}`;
-    setSeasons({
-      ...seasons,
-      [seasonKey]: {
-        ...seasons[seasonKey],
-        episodes: {
-          ...seasons[seasonKey].episodes,
-          [episodeKey]: { title: "", streamUrl: "", backdrop: "" }
+    setSelectedSeasonNumber(null);
+    setEpisodes([]);
+    
+    try {
+      const details = await getTVShowDetails(item.id);
+      if (details) {
+        // Filter out season 0 (specials) and sort by season number
+        const validSeasons = (details.seasons || [])
+          .filter((s: { season_number: number }) => s.season_number > 0)
+          .sort((a: { season_number: number }, b: { season_number: number }) => a.season_number - b.season_number);
+        
+        setSelectedShow({ ...details, seasons: validSeasons });
+        
+        // Auto-populate genre from TMDB
+        if (details.genres && details.genres.length > 0) {
+          setGenre(details.genres.map((g: { name: string }) => g.name).join(", "));
         }
       }
-    });
+    } catch (error) {
+      toast({ title: "Failed to fetch show details", variant: "destructive" });
+    } finally {
+      setLoadingDetails(false);
+    }
   };
 
-  const removeEpisode = (seasonKey: string, episodeKey: string) => {
-    const newEpisodes = { ...seasons[seasonKey].episodes };
-    delete newEpisodes[episodeKey];
-    setSeasons({
-      ...seasons,
-      [seasonKey]: { ...seasons[seasonKey], episodes: newEpisodes }
-    });
-  };
-
-  const updateEpisode = (
-    seasonKey: string, 
-    episodeKey: string, 
-    field: keyof Episode, 
-    value: string
-  ) => {
-    setSeasons({
-      ...seasons,
-      [seasonKey]: {
-        ...seasons[seasonKey],
-        episodes: {
-          ...seasons[seasonKey].episodes,
-          [episodeKey]: {
-            ...seasons[seasonKey].episodes[episodeKey],
-            [field]: value
-          }
+  const handleSeasonSelect = async (seasonNumber: string) => {
+    const seasonNum = parseInt(seasonNumber);
+    setSelectedSeasonNumber(seasonNum);
+    setLoadingEpisodes(true);
+    setEpisodes([]);
+    
+    try {
+      if (selectedShow) {
+        const seasonData = await getSeasonEpisodes(selectedShow.id, seasonNum);
+        if (seasonData && seasonData.episodes) {
+          // Map TMDB episodes and add empty streamUrl
+          const episodesWithUrls: EpisodeWithUrl[] = seasonData.episodes.map(ep => ({
+            ...ep,
+            streamUrl: ""
+          }));
+          setEpisodes(episodesWithUrls);
         }
       }
-    });
+    } catch (error) {
+      toast({ title: "Failed to fetch episodes", variant: "destructive" });
+    } finally {
+      setLoadingEpisodes(false);
+    }
   };
 
-  const toggleSeason = (seasonKey: string) => {
-    if (expandedSeasons.includes(seasonKey)) {
-      setExpandedSeasons(expandedSeasons.filter(s => s !== seasonKey));
-    } else {
-      setExpandedSeasons([...expandedSeasons, seasonKey]);
-    }
+  const updateEpisodeUrl = (episodeNumber: number, url: string) => {
+    setEpisodes(prev => 
+      prev.map(ep => 
+        ep.episode_number === episodeNumber 
+          ? { ...ep, streamUrl: url }
+          : ep
+      )
+    );
+  };
+
+  const validateUrls = () => {
+    return episodes.every(ep => ep.streamUrl.trim() !== "");
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!formData.title.trim()) {
-      toast({ title: "Title is required", variant: "destructive" });
+    if (!selectedShow) {
+      toast({ title: "Please select a series", variant: "destructive" });
       return;
     }
-
-    // Check if there's at least one episode
-    const hasEpisodes = Object.values(seasons).some(s => Object.keys(s.episodes).length > 0);
-    if (!hasEpisodes) {
-      toast({ title: "Add at least one episode", variant: "destructive" });
+    
+    if (selectedSeasonNumber === null) {
+      toast({ title: "Please select a season", variant: "destructive" });
+      return;
+    }
+    
+    if (episodes.length === 0) {
+      toast({ title: "No episodes found for this season", variant: "destructive" });
+      return;
+    }
+    
+    if (!validateUrls()) {
+      toast({ title: "All streaming URLs are required", variant: "destructive" });
       return;
     }
 
@@ -162,40 +162,53 @@ const AdminAddSeries = () => {
       const moviesRef = ref(database, "movies");
       const newSeriesRef = push(moviesRef);
       
-      // Convert seasons to the expected format
-      const episodesData: { [season: string]: { [ep: string]: Episode } } = {};
-      Object.entries(seasons).forEach(([seasonKey, seasonData]) => {
-        if (Object.keys(seasonData.episodes).length > 0) {
-          episodesData[seasonKey] = seasonData.episodes;
-        }
+      // Build episodes data structure
+      const seasonKey = `season_${selectedSeasonNumber}`;
+      const episodesData: { [season: string]: { [ep: string]: { title: string; streamUrl: string; backdrop: string; overview: string } } } = {
+        [seasonKey]: {}
+      };
+      
+      episodes.forEach(ep => {
+        const epKey = `episode_${ep.episode_number}`;
+        episodesData[seasonKey][epKey] = {
+          title: ep.name,
+          streamUrl: ep.streamUrl,
+          backdrop: getImageUrl(ep.still_path, "w780"),
+          overview: ep.overview
+        };
       });
 
       await set(newSeriesRef, {
-        ...formData,
+        title: selectedShow.name,
+        description: selectedShow.overview,
+        year: selectedShow.first_air_date?.substring(0, 4) || "",
+        genre,
+        rating: "★★★★☆",
+        vj,
+        poster: getImageUrl(selectedShow.poster_path, "w500"),
+        backdrop: getImageUrl(selectedShow.backdrop_path, "w1280"),
+        section,
+        featured,
+        trending,
         isSeries: true,
+        tmdbId: selectedShow.id,
         episodes: episodesData,
         views: 0,
         uploadDate: Date.now(),
         timestamp: Date.now(),
       });
 
-      toast({ title: "Series added successfully!" });
+      toast({ title: `Season ${selectedSeasonNumber} added successfully!` });
       
       // Reset form
-      setFormData({
-        title: "",
-        description: "",
-        year: "",
-        genre: "",
-        rating: "★★★★☆",
-        vj: "",
-        poster: "",
-        backdrop: "",
-        section: "popular",
-        featured: false,
-        trending: false,
-      });
-      setSeasons({ season_1: { episodes: {} } });
+      setSelectedShow(null);
+      setSelectedSeasonNumber(null);
+      setEpisodes([]);
+      setVj("");
+      setGenre("");
+      setSection("popular");
+      setFeatured(false);
+      setTrending(false);
     } catch (error) {
       toast({ title: "Failed to add series", variant: "destructive" });
     } finally {
@@ -203,159 +216,184 @@ const AdminAddSeries = () => {
     }
   };
 
+  const resetSelection = () => {
+    setSelectedShow(null);
+    setSelectedSeasonNumber(null);
+    setEpisodes([]);
+    setSearchResults([]);
+    setSearchQuery("");
+  };
+
   return (
-    <div>
+    <div className="max-w-6xl mx-auto">
       <h1 className="text-2xl font-bold text-foreground mb-6 flex items-center gap-2">
         <Tv className="w-6 h-6 text-primary" />
         Add New Series
       </h1>
 
-      {/* TMDB Search */}
-      <div className="bg-card rounded-xl p-4 mb-6 border border-border">
-        <h3 className="text-sm font-semibold text-foreground mb-3">Search TMDB</h3>
-        <div className="flex gap-2">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleSearch()}
-              placeholder="Search TV shows..."
-              className="w-full pl-10 pr-4 py-2 bg-muted rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-            />
+      {/* Step 1: TMDB Search */}
+      {!selectedShow && (
+        <div className="bg-card rounded-xl p-6 border border-border">
+          <h3 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
+            <Search className="w-5 h-5 text-primary" />
+            Step 1: Search TMDB for Series
+          </h3>
+          
+          <div className="flex gap-2 mb-4">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && handleSearch()}
+                placeholder="Search TV shows..."
+                className="w-full pl-10 pr-4 py-3 bg-muted rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+              />
+            </div>
+            <Button onClick={handleSearch} disabled={searching} size="lg">
+              {searching ? <Loader2 className="w-4 h-4 animate-spin" /> : "Search"}
+            </Button>
           </div>
-          <Button onClick={handleSearch} disabled={searching}>
-            {searching ? <Loader2 className="w-4 h-4 animate-spin" /> : "Search"}
-          </Button>
+
+          {loadingDetails && (
+            <div className="flex items-center justify-center py-12">
+              <Loader2 className="w-8 h-8 animate-spin text-primary" />
+              <span className="ml-3 text-muted-foreground">Loading show details...</span>
+            </div>
+          )}
+
+          {searchResults.length > 0 && (
+            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
+              {searchResults.map((item) => (
+                <button
+                  key={item.id}
+                  onClick={() => handleSelectShow(item)}
+                  className="text-left bg-muted rounded-lg overflow-hidden hover:ring-2 hover:ring-primary transition-all group"
+                >
+                  <div className="relative">
+                    <img
+                      src={getImageUrl(item.poster_path)}
+                      alt={item.name || item.title}
+                      className="w-full aspect-[2/3] object-cover"
+                    />
+                    <div className="absolute inset-0 bg-primary/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                      <Check className="w-8 h-8 text-primary-foreground" />
+                    </div>
+                  </div>
+                  <div className="p-3">
+                    <p className="text-sm font-medium text-foreground truncate">
+                      {item.name || item.title}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {(item.first_air_date || item.release_date || "").substring(0, 4)}
+                    </p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
+      )}
 
-        {searchResults.length > 0 && (
-          <div className="mt-4 grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-3">
-            {searchResults.map((item) => (
-              <button
-                key={item.id}
-                onClick={() => selectFromTMDB(item)}
-                className="text-left bg-muted rounded-lg overflow-hidden hover:ring-2 hover:ring-primary transition-all"
-              >
-                <img
-                  src={getImageUrl(item.poster_path)}
-                  alt={item.name || item.title}
-                  className="w-full aspect-[2/3] object-cover"
-                />
-                <div className="p-2">
-                  <p className="text-xs font-medium text-foreground truncate">
-                    {item.name || item.title}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {(item.first_air_date || item.release_date || "").substring(0, 4)}
-                  </p>
+      {/* Step 2: Season Selection */}
+      {selectedShow && (
+        <form onSubmit={handleSubmit} className="space-y-6">
+          {/* Selected Show Info */}
+          <div className="bg-card rounded-xl p-6 border border-border">
+            <div className="flex items-start gap-4">
+              <img
+                src={getImageUrl(selectedShow.poster_path)}
+                alt={selectedShow.name}
+                className="w-24 h-36 object-cover rounded-lg"
+              />
+              <div className="flex-1">
+                <div className="flex items-center justify-between mb-2">
+                  <h2 className="text-xl font-bold text-foreground">{selectedShow.name}</h2>
+                  <Button type="button" variant="ghost" size="sm" onClick={resetSelection}>
+                    Change Series
+                  </Button>
                 </div>
-              </button>
-            ))}
+                <p className="text-sm text-muted-foreground mb-2">
+                  {selectedShow.first_air_date?.substring(0, 4)} • {selectedShow.seasons.length} Season(s)
+                </p>
+                <p className="text-sm text-muted-foreground line-clamp-2">{selectedShow.overview}</p>
+              </div>
+            </div>
           </div>
-        )}
-      </div>
 
-      {/* Form */}
-      <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Basic Info */}
-        <div className="bg-card rounded-xl p-4 border border-border">
-          <h3 className="text-sm font-semibold text-foreground mb-4">Series Information</h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-foreground mb-1">Title *</label>
-              <input
-                type="text"
-                value={formData.title}
-                onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                required
-                className="w-full px-3 py-2 bg-muted rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-              />
+          {/* Season Selector */}
+          <div className="bg-card rounded-xl p-6 border border-border">
+            <h3 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
+              <Film className="w-5 h-5 text-primary" />
+              Step 2: Select Season to Upload
+            </h3>
+            
+            <Select 
+              value={selectedSeasonNumber?.toString() || ""} 
+              onValueChange={handleSeasonSelect}
+            >
+              <SelectTrigger className="w-full md:w-80 bg-muted">
+                <SelectValue placeholder="Choose a season..." />
+              </SelectTrigger>
+              <SelectContent className="bg-card border-border">
+                {selectedShow.seasons.map((season) => (
+                  <SelectItem 
+                    key={season.season_number} 
+                    value={season.season_number.toString()}
+                    className="text-foreground"
+                  >
+                    Season {season.season_number} ({season.episode_count} episodes)
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Additional Settings */}
+          <div className="bg-card rounded-xl p-6 border border-border">
+            <h3 className="text-lg font-semibold text-foreground mb-4">Additional Settings</h3>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-foreground mb-1">VJ</label>
+                <input
+                  type="text"
+                  value={vj}
+                  onChange={(e) => setVj(e.target.value)}
+                  placeholder="VJ Junior, VJ Emmy..."
+                  className="w-full px-3 py-2 bg-muted rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-foreground mb-1">Genre</label>
+                <input
+                  type="text"
+                  value={genre}
+                  onChange={(e) => setGenre(e.target.value)}
+                  placeholder="Auto-filled from TMDB"
+                  className="w-full px-3 py-2 bg-muted rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-foreground mb-1">Section</label>
+                <select
+                  value={section}
+                  onChange={(e) => setSection(e.target.value)}
+                  className="w-full px-3 py-2 bg-muted rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                >
+                  <option value="popular">Popular</option>
+                  <option value="trending">Trending</option>
+                  <option value="new">New Releases</option>
+                  <option value="featured">Featured</option>
+                </select>
+              </div>
             </div>
-
-            <div>
-              <label className="block text-sm font-medium text-foreground mb-1">Year</label>
-              <input
-                type="text"
-                value={formData.year}
-                onChange={(e) => setFormData({ ...formData, year: e.target.value })}
-                className="w-full px-3 py-2 bg-muted rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-foreground mb-1">Genre</label>
-              <input
-                type="text"
-                value={formData.genre}
-                onChange={(e) => setFormData({ ...formData, genre: e.target.value })}
-                placeholder="Action, Drama, Comedy..."
-                className="w-full px-3 py-2 bg-muted rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-foreground mb-1">VJ</label>
-              <input
-                type="text"
-                value={formData.vj}
-                onChange={(e) => setFormData({ ...formData, vj: e.target.value })}
-                placeholder="VJ Junior, VJ Emmy..."
-                className="w-full px-3 py-2 bg-muted rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-              />
-            </div>
-
-            <div className="md:col-span-2">
-              <label className="block text-sm font-medium text-foreground mb-1">Description</label>
-              <textarea
-                value={formData.description}
-                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                rows={3}
-                className="w-full px-3 py-2 bg-muted rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary resize-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-foreground mb-1">Poster URL</label>
-              <input
-                type="url"
-                value={formData.poster}
-                onChange={(e) => setFormData({ ...formData, poster: e.target.value })}
-                className="w-full px-3 py-2 bg-muted rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-foreground mb-1">Backdrop URL</label>
-              <input
-                type="url"
-                value={formData.backdrop}
-                onChange={(e) => setFormData({ ...formData, backdrop: e.target.value })}
-                className="w-full px-3 py-2 bg-muted rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-foreground mb-1">Section</label>
-              <select
-                value={formData.section}
-                onChange={(e) => setFormData({ ...formData, section: e.target.value })}
-                className="w-full px-3 py-2 bg-muted rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-              >
-                <option value="popular">Popular</option>
-                <option value="trending">Trending</option>
-                <option value="new">New Releases</option>
-                <option value="featured">Featured</option>
-              </select>
-            </div>
-
-            <div className="flex gap-6 items-center">
+            <div className="flex gap-6 mt-4">
               <label className="flex items-center gap-2">
                 <input
                   type="checkbox"
-                  checked={formData.featured}
-                  onChange={(e) => setFormData({ ...formData, featured: e.target.checked })}
+                  checked={featured}
+                  onChange={(e) => setFeatured(e.target.checked)}
                   className="w-4 h-4 accent-primary"
                 />
                 <span className="text-sm text-foreground">Featured</span>
@@ -363,8 +401,8 @@ const AdminAddSeries = () => {
               <label className="flex items-center gap-2">
                 <input
                   type="checkbox"
-                  checked={formData.trending}
-                  onChange={(e) => setFormData({ ...formData, trending: e.target.checked })}
+                  checked={trending}
+                  onChange={(e) => setTrending(e.target.checked)}
                   className="w-4 h-4 accent-primary"
                 />
                 <span className="text-sm text-foreground">Trending</span>
@@ -372,131 +410,81 @@ const AdminAddSeries = () => {
             </div>
           </div>
 
-          {/* Image Previews */}
-          {(formData.poster || formData.backdrop) && (
-            <div className="mt-4 flex gap-4">
-              {formData.poster && (
-                <div>
-                  <p className="text-xs text-muted-foreground mb-1">Poster Preview</p>
-                  <img src={formData.poster} alt="Poster" className="w-20 h-28 object-cover rounded" />
-                </div>
-              )}
-              {formData.backdrop && (
-                <div>
-                  <p className="text-xs text-muted-foreground mb-1">Backdrop Preview</p>
-                  <img src={formData.backdrop} alt="Backdrop" className="w-40 h-24 object-cover rounded" />
-                </div>
-              )}
+          {/* Episodes Grid */}
+          {loadingEpisodes && (
+            <div className="bg-card rounded-xl p-12 border border-border flex items-center justify-center">
+              <Loader2 className="w-8 h-8 animate-spin text-primary" />
+              <span className="ml-3 text-muted-foreground">Loading episodes...</span>
             </div>
           )}
-        </div>
 
-        {/* Seasons & Episodes */}
-        <div className="bg-card rounded-xl p-4 border border-border">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-semibold text-foreground">Seasons & Episodes</h3>
-            <Button type="button" variant="outline" size="sm" onClick={addSeason}>
-              <Plus className="w-4 h-4 mr-1" />
-              Add Season
-            </Button>
-          </div>
-
-          <div className="space-y-4">
-            {Object.entries(seasons).map(([seasonKey, seasonData]) => (
-              <div key={seasonKey} className="border border-border rounded-lg overflow-hidden">
-                {/* Season Header */}
-                <button
-                  type="button"
-                  onClick={() => toggleSeason(seasonKey)}
-                  className="w-full flex items-center justify-between p-3 bg-muted/50 hover:bg-muted transition-colors"
-                >
-                  <span className="font-medium text-foreground capitalize">
-                    {seasonKey.replace("_", " ")}
-                    <span className="text-muted-foreground text-sm ml-2">
-                      ({Object.keys(seasonData.episodes).length} episodes)
-                    </span>
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={(e) => { e.stopPropagation(); removeSeason(seasonKey); }}
-                      className="p-1 hover:bg-destructive/20 rounded"
-                    >
-                      <Trash2 className="w-4 h-4 text-destructive" />
-                    </button>
-                    {expandedSeasons.includes(seasonKey) ? (
-                      <ChevronUp className="w-4 h-4 text-muted-foreground" />
-                    ) : (
-                      <ChevronDown className="w-4 h-4 text-muted-foreground" />
-                    )}
-                  </div>
-                </button>
-
-                {/* Episodes */}
-                {expandedSeasons.includes(seasonKey) && (
-                  <div className="p-3 space-y-3">
-                    {Object.entries(seasonData.episodes).map(([epKey, episode]) => (
-                      <div key={epKey} className="bg-muted/30 rounded-lg p-3">
-                        <div className="flex items-center justify-between mb-2">
-                          <span className="text-sm font-medium text-foreground capitalize">
-                            {epKey.replace("_", " ")}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => removeEpisode(seasonKey, epKey)}
-                            className="p-1 hover:bg-destructive/20 rounded"
-                          >
-                            <Trash2 className="w-3.5 h-3.5 text-destructive" />
-                          </button>
-                        </div>
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                          <input
-                            type="text"
-                            placeholder="Episode Title"
-                            value={episode.title}
-                            onChange={(e) => updateEpisode(seasonKey, epKey, "title", e.target.value)}
-                            className="px-3 py-2 bg-muted rounded-lg text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-                          />
-                          <input
-                            type="url"
-                            placeholder="Stream URL"
-                            value={episode.streamUrl}
-                            onChange={(e) => updateEpisode(seasonKey, epKey, "streamUrl", e.target.value)}
-                            className="px-3 py-2 bg-muted rounded-lg text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-                          />
-                          <input
-                            type="url"
-                            placeholder="Episode Backdrop URL"
-                            value={episode.backdrop}
-                            onChange={(e) => updateEpisode(seasonKey, epKey, "backdrop", e.target.value)}
-                            className="px-3 py-2 bg-muted rounded-lg text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-                          />
-                        </div>
+          {selectedSeasonNumber !== null && episodes.length > 0 && (
+            <div className="bg-card rounded-xl p-6 border border-border">
+              <h3 className="text-lg font-semibold text-foreground mb-2 flex items-center gap-2">
+                <Info className="w-5 h-5 text-primary" />
+                Step 3: Add Streaming URLs for Season {selectedSeasonNumber}
+              </h3>
+              <p className="text-sm text-muted-foreground mb-6">
+                Episode data is auto-filled from TMDB. Only streaming URLs require manual entry.
+              </p>
+              
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                {episodes.map((episode) => (
+                  <div 
+                    key={episode.episode_number} 
+                    className="bg-muted/50 rounded-lg overflow-hidden border border-border"
+                  >
+                    {/* Episode Thumbnail */}
+                    <div className="relative aspect-video">
+                      <img
+                        src={getImageUrl(episode.still_path, "w500")}
+                        alt={episode.name}
+                        className="w-full h-full object-cover"
+                      />
+                      <div className="absolute top-2 left-2 bg-background/80 backdrop-blur-sm px-2 py-1 rounded text-xs font-bold text-foreground">
+                        Episode {episode.episode_number}
                       </div>
-                    ))}
+                    </div>
                     
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => addEpisode(seasonKey)}
-                      className="w-full"
-                    >
-                      <Plus className="w-4 h-4 mr-1" />
-                      Add Episode to {seasonKey.replace("_", " ")}
-                    </Button>
+                    {/* Episode Info */}
+                    <div className="p-4">
+                      <h4 className="font-semibold text-foreground text-sm mb-1 line-clamp-1">
+                        Episode {episode.episode_number}: {episode.name}
+                      </h4>
+                      <p className="text-xs text-muted-foreground mb-3 line-clamp-2">
+                        {episode.overview || "No description available"}
+                      </p>
+                      
+                      {/* Stream URL Input */}
+                      <div>
+                        <label className="block text-xs font-medium text-primary mb-1">
+                          Streaming URL for Episode {episode.episode_number} *
+                        </label>
+                        <input
+                          type="url"
+                          value={episode.streamUrl}
+                          onChange={(e) => updateEpisodeUrl(episode.episode_number, e.target.value)}
+                          placeholder="https://..."
+                          required
+                          className="w-full px-3 py-2 bg-background rounded-lg text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary border border-border"
+                        />
+                      </div>
+                    </div>
                   </div>
-                )}
+                ))}
               </div>
-            ))}
-          </div>
-        </div>
+            </div>
+          )}
 
-        <Button type="submit" className="w-full" disabled={saving}>
-          {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-          {saving ? "Saving..." : "Add Series"}
-        </Button>
-      </form>
+          {/* Submit Button */}
+          {selectedSeasonNumber !== null && episodes.length > 0 && (
+            <Button type="submit" className="w-full" size="lg" disabled={saving}>
+              {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+              {saving ? "Saving..." : `Upload Season ${selectedSeasonNumber} (${episodes.length} Episodes)`}
+            </Button>
+          )}
+        </form>
+      )}
     </div>
   );
 };
