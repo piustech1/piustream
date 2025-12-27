@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import ContentRow from "@/components/ContentRow";
 import { useMovie, useMovies } from "@/hooks/useMovies";
 import { useContinueWatching } from "@/hooks/useContinueWatching";
+import { useDownloads } from "@/hooks/useDownloads";
 import { toast } from "sonner";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import {
@@ -30,6 +31,7 @@ const MovieDetails = () => {
   const { movie, loading } = useMovie(id || "");
   const { movies } = useMovies();
   const { saveProgress, getProgress } = useContinueWatching();
+  const { addDownload, updateDownloadProgress, completeDownload, failDownload } = useDownloads();
   const [isPlaying, setIsPlaying] = useState(false);
   const [showFullDescription, setShowFullDescription] = useState(false);
   const [videoError, setVideoError] = useState(false);
@@ -129,17 +131,54 @@ const MovieDetails = () => {
 
   const handleDownload = async () => {
     const streamUrl = selectedEpisode?.streamUrl || movie?.streamUrl;
-    if (!streamUrl) {
+    if (!streamUrl || !movie) {
       toast.error("No video available to download");
       return;
     }
 
     setIsDownloading(true);
-    toast.info("Starting download...", { description: "This may take a moment" });
+    
+    // Add to downloads tracker
+    const downloadId = addDownload(
+      movie.id,
+      movie.title,
+      movie.poster,
+      movie.backdrop,
+      selectedEpisode ? {
+        season: selectedEpisode.season,
+        episode: selectedEpisode.episodeKey,
+        title: selectedEpisode.title
+      } : undefined
+    );
+
+    toast.info("Starting download...", { description: "Check Downloads page for progress" });
 
     try {
       const response = await fetch(streamUrl);
-      const blob = await response.blob();
+      const contentLength = response.headers.get("content-length");
+      const total = contentLength ? parseInt(contentLength, 10) : 0;
+      
+      const reader = response.body?.getReader();
+      const chunks: BlobPart[] = [];
+      let received = 0;
+
+      if (reader) {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(value);
+          received += value.length;
+          
+          if (total > 0) {
+            const progress = Math.round((received / total) * 100);
+            updateDownloadProgress(downloadId, progress);
+          }
+        }
+      }
+
+      const blob = new Blob(chunks);
+      completeDownload(downloadId, blob.size);
+      
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -148,8 +187,9 @@ const MovieDetails = () => {
       a.click();
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
-      toast.success("Download started!");
+      toast.success("Download completed!");
     } catch (error) {
+      failDownload(downloadId);
       // Fallback: open in new tab
       window.open(streamUrl, "_blank");
       toast.info("Opening video in new tab for download");
