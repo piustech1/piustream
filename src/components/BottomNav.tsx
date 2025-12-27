@@ -1,4 +1,4 @@
-import { Home, Search, TrendingUp, User, Settings } from "lucide-react";
+import { Home, Search, TrendingUp, Download, User } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 
@@ -6,8 +6,8 @@ const navItems = [
   { icon: Home, label: "Home", path: "/" },
   { icon: Search, label: "Search", path: "/search" },
   { icon: TrendingUp, label: "Trending", path: "/trending" },
+  { icon: Download, label: "Downloads", path: "/downloads" },
   { icon: User, label: "Profile", path: "/profile" },
-  { icon: Settings, label: "Settings", path: "/settings" },
 ];
 
 const BottomNav = () => {
