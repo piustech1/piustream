@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { Play, Check, Monitor, Smartphone, Zap, Film } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useMovies } from "@/hooks/useMovies";
@@ -9,9 +9,30 @@ const Welcome = () => {
   const navigate = useNavigate();
   const { movies } = useMovies();
   const [scrolled, setScrolled] = useState(false);
+  const [currentBackdropIndex, setCurrentBackdropIndex] = useState(0);
 
-  // Get random posters for background collage
-  const posterMovies = movies.slice(0, 20);
+  // Get recent movies with backdrops, sorted by upload date
+  const backdropMovies = useMemo(() => {
+    return movies
+      .filter((movie) => movie.backdrop)
+      .sort((a, b) => {
+        const dateA = a.uploadDate ? new Date(a.uploadDate).getTime() : 0;
+        const dateB = b.uploadDate ? new Date(b.uploadDate).getTime() : 0;
+        return dateB - dateA;
+      })
+      .slice(0, 10);
+  }, [movies]);
+
+  // Auto-change backdrop every 6 seconds
+  useEffect(() => {
+    if (backdropMovies.length === 0) return;
+    
+    const interval = setInterval(() => {
+      setCurrentBackdropIndex((prev) => (prev + 1) % backdropMovies.length);
+    }, 6000);
+
+    return () => clearInterval(interval);
+  }, [backdropMovies.length]);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -27,6 +48,8 @@ const Welcome = () => {
     { icon: Smartphone, text: "Mobile & Desktop Support" },
     { icon: Film, text: "New Movies Updated Daily" },
   ];
+
+  const currentBackdrop = backdropMovies[currentBackdropIndex];
 
   return (
     <div className="min-h-screen bg-background overflow-hidden">
@@ -70,30 +93,31 @@ const Welcome = () => {
 
       {/* Hero Section */}
       <section className="relative min-h-screen flex items-center justify-center">
-        {/* Background Poster Collage */}
+        {/* Full-screen Auto-changing Backdrop */}
         <div className="absolute inset-0 overflow-hidden">
-          <div className="absolute inset-0 grid grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-1 opacity-20">
-            {posterMovies.map((movie, index) => (
+          <AnimatePresence mode="wait">
+            {currentBackdrop && (
               <motion.div
-                key={movie.id}
-                initial={{ opacity: 0, scale: 0.8 }}
+                key={currentBackdrop.id}
+                initial={{ opacity: 0, scale: 1.1 }}
                 animate={{ opacity: 1, scale: 1 }}
-                transition={{ delay: index * 0.05 }}
-                className="aspect-[2/3] relative"
+                exit={{ opacity: 0, scale: 1.05 }}
+                transition={{ duration: 1.5 }}
+                className="absolute inset-0"
               >
                 <img
-                  src={movie.poster}
+                  src={currentBackdrop.backdrop}
                   alt=""
-                  className="w-full h-full object-cover blur-sm"
-                  loading="lazy"
+                  className="w-full h-full object-cover"
                 />
               </motion.div>
-            ))}
-          </div>
+            )}
+          </AnimatePresence>
           
-          {/* Dark Overlay */}
-          <div className="absolute inset-0 bg-gradient-to-b from-background via-background/90 to-background" />
-          <div className="absolute inset-0 bg-gradient-to-r from-background/80 via-transparent to-background/80" />
+          {/* Dark Overlays for readability */}
+          <div className="absolute inset-0 bg-gradient-to-t from-background via-background/70 to-background/40" />
+          <div className="absolute inset-0 bg-gradient-to-r from-background/90 via-background/50 to-background/90" />
+          <div className="absolute inset-0 bg-background/30" />
           
           {/* Animated gradient overlay */}
           <motion.div
@@ -105,9 +129,9 @@ const Welcome = () => {
               repeat: Infinity,
               repeatType: "reverse",
             }}
-            className="absolute inset-0 opacity-30"
+            className="absolute inset-0 opacity-40"
             style={{
-              background: "radial-gradient(circle at 50% 50%, hsl(var(--primary) / 0.2) 0%, transparent 50%)",
+              background: "radial-gradient(circle at 50% 50%, hsl(var(--primary) / 0.3) 0%, transparent 50%)",
               backgroundSize: "200% 200%",
             }}
           />
@@ -269,7 +293,7 @@ const Welcome = () => {
             <Link to="/disclaimer" className="hover:text-primary transition-colors">Disclaimer</Link>
           </div>
           <p className="text-sm text-muted-foreground">
-            © 2024 MunoStream. All rights reserved.
+            © 2026 MunoStream. All rights reserved.
           </p>
         </div>
       </footer>
