@@ -9,7 +9,7 @@ import WelcomeDialog from "@/components/WelcomeDialog";
 import { SkeletonHero, SkeletonRow } from "@/components/Skeletons";
 import { useMovies } from "@/hooks/useMovies";
 import { useAuth } from "@/contexts/AuthContext";
-import { Lock, Flame, Star, Clock, Tv, Film } from "lucide-react";
+import { Lock, Flame, Clock, Tv, Film, Baby, Users, Archive, FileVideo } from "lucide-react";
 
 const Index = () => {
   const navigate = useNavigate();
@@ -22,8 +22,30 @@ const Index = () => {
     getTrendingMovies, 
     getPopularMovies, 
     getNewReleases,
-    getSeries 
+    getSeries,
+    getBySection
   } = useMovies();
+
+  // Get genre-based sections
+  const kidsMovies = useMemo(() => 
+    movies.filter(m => m.genre?.toLowerCase().includes('kids') || m.genre?.toLowerCase().includes('animation') || m.section === 'kids'),
+    [movies]
+  );
+  
+  const teensMovies = useMemo(() => 
+    movies.filter(m => m.genre?.toLowerCase().includes('teen') || m.section === 'teens'),
+    [movies]
+  );
+  
+  const documentaryMovies = useMemo(() => 
+    movies.filter(m => m.genre?.toLowerCase().includes('documentary') || m.section === 'documentary'),
+    [movies]
+  );
+  
+  const vintageMovies = useMemo(() => 
+    movies.filter(m => parseInt(m.year) < 2000 || m.section === 'vintage'),
+    [movies]
+  );
 
   // Redirect non-authenticated users to welcome page
   useEffect(() => {
@@ -109,12 +131,21 @@ const Index = () => {
               />
             )}
             
-            {popular.length > 0 && (
+            {kidsMovies.length > 0 && (
               <ContentRow 
-                title="Popular" 
-                icon={<Star className="w-4 h-4 text-yellow-500" />}
-                movies={popular.slice(0, 10)} 
-                seeMoreLink="/category/popular"
+                title="Kids & Family" 
+                icon={<Baby className="w-4 h-4 text-green-500" />}
+                movies={kidsMovies.slice(0, 10)} 
+                seeMoreLink="/category/kids"
+              />
+            )}
+
+            {teensMovies.length > 0 && (
+              <ContentRow 
+                title="Teens" 
+                icon={<Users className="w-4 h-4 text-blue-500" />}
+                movies={teensMovies.slice(0, 10)} 
+                seeMoreLink="/category/teens"
               />
             )}
 
@@ -133,6 +164,24 @@ const Index = () => {
                 icon={<Tv className="w-4 h-4 text-secondary" />}
                 movies={series.slice(0, 10)} 
                 seeMoreLink="/category/series"
+              />
+            )}
+
+            {documentaryMovies.length > 0 && (
+              <ContentRow 
+                title="Documentary" 
+                icon={<FileVideo className="w-4 h-4 text-amber-500" />}
+                movies={documentaryMovies.slice(0, 10)} 
+                seeMoreLink="/category/documentary"
+              />
+            )}
+
+            {vintageMovies.length > 0 && (
+              <ContentRow 
+                title="Vintage Classics" 
+                icon={<Archive className="w-4 h-4 text-orange-400" />}
+                movies={vintageMovies.slice(0, 10)} 
+                seeMoreLink="/category/vintage"
               />
             )}
 
