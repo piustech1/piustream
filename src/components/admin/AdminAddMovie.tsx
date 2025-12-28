@@ -71,6 +71,7 @@ const AdminAddMovie = ({ isSeries }: AdminAddMovieProps) => {
     try {
       const moviesRef = ref(database, "movies");
       const newMovieRef = push(moviesRef);
+      const movieId = newMovieRef.key;
       
       await set(newMovieRef, {
         ...formData,
@@ -78,6 +79,18 @@ const AdminAddMovie = ({ isSeries }: AdminAddMovieProps) => {
         views: 0,
         uploadDate: Date.now(),
         timestamp: Date.now(),
+      });
+
+      // Auto-send notification for new upload
+      const notificationsRef = ref(database, "notifications");
+      await push(notificationsRef, {
+        title: `🎬 New: ${formData.title}`,
+        message: `${formData.title} is now available on MUNOWATCH+. Watch it now!`,
+        type: isSeries ? "new_series" : "new_movie",
+        poster: formData.poster || null,
+        movieId: movieId,
+        timestamp: Date.now(),
+        read: false,
       });
 
       toast({ title: `${isSeries ? "Series" : "Movie"} added successfully!` });

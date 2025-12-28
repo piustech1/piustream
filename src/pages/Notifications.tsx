@@ -1,25 +1,43 @@
 import { useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { Bell, Film, Tv, Megaphone, Gift, RefreshCw, Check, ChevronRight } from "lucide-react";
 import { motion } from "framer-motion";
-import { Bell, CheckCheck } from "lucide-react";
 import MainLayout from "@/components/MainLayout";
 import { useNotifications } from "@/hooks/useNotifications";
-import { Button } from "@/components/ui/button";
+
+const getNotificationIcon = (type?: string) => {
+  switch (type) {
+    case "new_movie":
+      return { icon: Film, color: "from-blue-500 to-purple-500" };
+    case "new_series":
+      return { icon: Tv, color: "from-green-500 to-teal-500" };
+    case "update":
+      return { icon: RefreshCw, color: "from-orange-500 to-yellow-500" };
+    case "promo":
+      return { icon: Gift, color: "from-purple-500 to-indigo-500" };
+    case "announcement":
+    default:
+      return { icon: Megaphone, color: "from-pink-500 to-red-500" };
+  }
+};
 
 const Notifications = () => {
-  const { notifications, loading, unreadCount, markAsRead, markAllAsRead } = useNotifications();
+  const navigate = useNavigate();
+  const { notifications, unreadCount, loading, markAsRead, markAllAsRead } = useNotifications();
 
-  // Mark all as read when user views this page
+  // Auto mark as read after viewing
   useEffect(() => {
-    if (unreadCount > 0 && !loading) {
+    if (unreadCount > 0) {
       const timer = setTimeout(() => {
         markAllAsRead();
-      }, 1500); // Mark as read after 1.5 seconds of viewing
+      }, 2000);
       return () => clearTimeout(timer);
     }
-  }, [unreadCount, loading, markAllAsRead]);
+  }, [unreadCount, markAllAsRead]);
 
   const formatTime = (timestamp: number) => {
-    const diff = Date.now() - timestamp;
+    const now = Date.now();
+    const diff = now - timestamp;
     const minutes = Math.floor(diff / 60000);
     const hours = Math.floor(diff / 3600000);
     const days = Math.floor(diff / 86400000);
@@ -27,89 +45,146 @@ const Notifications = () => {
     if (minutes < 1) return "Just now";
     if (minutes < 60) return `${minutes}m ago`;
     if (hours < 24) return `${hours}h ago`;
-    return `${days}d ago`;
+    if (days < 7) return `${days}d ago`;
+    return new Date(timestamp).toLocaleDateString();
+  };
+
+  const handleNotificationClick = (notification: any) => {
+    markAsRead(notification.id);
+    if (notification.movieId) {
+      navigate(`/movie/${notification.movieId}`);
+    }
   };
 
   return (
     <MainLayout>
-      <div className="pt-16 pb-8 px-4">
-        <div className="flex items-center justify-between mb-6">
-          <h1 className="text-2xl font-bold text-foreground">Notifications</h1>
-          {unreadCount > 0 && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={markAllAsRead}
-              className="text-xs text-primary hover:text-primary/80"
-            >
-              <CheckCheck className="w-4 h-4 mr-1" />
-              Mark all read
-            </Button>
-          )}
+      <div className="min-h-screen pt-16 pb-24">
+        {/* Header */}
+        <div className="sticky top-16 z-40 bg-background/80 backdrop-blur-xl border-b border-border">
+          <div className="px-4 py-4 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-xl bg-gradient-to-br from-primary/20 to-primary/5">
+                <Bell className="w-5 h-5 text-primary" />
+              </div>
+              <div>
+                <h1 className="text-lg font-bold text-foreground">Notifications</h1>
+                {unreadCount > 0 && (
+                  <p className="text-xs text-muted-foreground">{unreadCount} unread</p>
+                )}
+              </div>
+            </div>
+            
+            {unreadCount > 0 && (
+              <button
+                onClick={markAllAsRead}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/10 text-primary text-sm font-medium"
+              >
+                <Check className="w-4 h-4" />
+                Mark all read
+              </button>
+            )}
+          </div>
         </div>
 
-        {loading ? (
-          <div className="space-y-3">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="p-4 bg-card rounded-xl shimmer h-20" />
-            ))}
-          </div>
-        ) : notifications.length === 0 ? (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="flex flex-col items-center justify-center py-20"
-          >
-            <div className="w-16 h-16 mb-4 rounded-full bg-muted flex items-center justify-center">
-              <Bell className="w-8 h-8 text-muted-foreground" />
-            </div>
-            <h2 className="text-lg font-semibold text-foreground mb-1">No Notifications</h2>
-            <p className="text-muted-foreground text-sm text-center">
-              You're all caught up! Check back later for updates.
-            </p>
-          </motion.div>
-        ) : (
-          <div className="space-y-3">
-            {notifications.map((notification, index) => (
-              <motion.div
-                key={notification.id}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.05 }}
-                onClick={() => !notification.read && markAsRead(notification.id)}
-                className={`p-4 rounded-xl cursor-pointer transition-colors ${
-                  notification.read 
-                    ? "bg-card" 
-                    : "bg-primary/10 border border-primary/20"
-                }`}
-              >
-                <div className="flex items-start gap-3">
-                  <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${
-                    notification.read ? "bg-muted" : "bg-primary/20"
-                  }`}>
-                    <Bell className={`w-5 h-5 ${notification.read ? "text-muted-foreground" : "text-primary"}`} />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-semibold text-foreground">
-                        {notification.title}
-                      </h3>
-                      {!notification.read && (
-                        <span className="w-2 h-2 rounded-full bg-primary flex-shrink-0" />
-                      )}
-                    </div>
-                    <p className="text-sm text-muted-foreground mt-1">
-                      {notification.message}
-                    </p>
-                    <p className="text-xs text-muted-foreground mt-2">
-                      {formatTime(notification.timestamp)}
-                    </p>
+        {/* Content */}
+        <div className="px-4 py-4">
+          {loading ? (
+            <div className="space-y-3">
+              {[...Array(5)].map((_, i) => (
+                <div key={i} className="flex gap-3 p-4 rounded-xl bg-card animate-pulse">
+                  <div className="w-12 h-12 rounded-xl bg-muted" />
+                  <div className="flex-1 space-y-2">
+                    <div className="h-4 w-3/4 bg-muted rounded" />
+                    <div className="h-3 w-full bg-muted rounded" />
                   </div>
                 </div>
-              </motion.div>
-            ))}
-          </div>
-        )}
+              ))}
+            </div>
+          ) : notifications.length === 0 ? (
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="flex flex-col items-center justify-center py-16"
+            >
+              <div className="w-20 h-20 rounded-full bg-muted flex items-center justify-center mb-4">
+                <Bell className="w-10 h-10 text-muted-foreground" />
+              </div>
+              <h3 className="text-lg font-semibold text-foreground mb-1">No Notifications</h3>
+              <p className="text-sm text-muted-foreground text-center max-w-xs">
+                You're all caught up! We'll notify you when there's something new.
+              </p>
+            </motion.div>
+          ) : (
+            <div className="space-y-2">
+              {notifications.map((notification, index) => {
+                const { icon: Icon, color } = getNotificationIcon(notification.type);
+                const isUnread = !notification.read;
+
+                return (
+                  <motion.button
+                    key={notification.id}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: index * 0.05 }}
+                    onClick={() => handleNotificationClick(notification)}
+                    className={`w-full text-left p-4 rounded-xl border transition-all ${
+                      isUnread
+                        ? "bg-primary/5 border-primary/20 shadow-lg shadow-primary/5"
+                        : "bg-card border-border hover:bg-muted/50"
+                    }`}
+                  >
+                    <div className="flex gap-3">
+                      {/* Icon or Poster */}
+                      <div className="flex-shrink-0">
+                        {notification.poster ? (
+                          <div className="w-14 h-20 rounded-lg overflow-hidden">
+                            <img
+                              src={notification.poster}
+                              alt=""
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                        ) : (
+                          <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${color} flex items-center justify-center`}>
+                            <Icon className="w-6 h-6 text-white" />
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Content */}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-1">
+                          {isUnread && (
+                            <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
+                          )}
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold bg-gradient-to-r ${color} text-white`}>
+                            {notification.type?.replace("_", " ").toUpperCase() || "NOTIFICATION"}
+                          </span>
+                          <span className="text-[10px] text-muted-foreground ml-auto">
+                            {formatTime(notification.timestamp)}
+                          </span>
+                        </div>
+                        <h3 className={`text-sm font-semibold mb-0.5 ${isUnread ? "text-foreground" : "text-muted-foreground"}`}>
+                          {notification.title}
+                        </h3>
+                        <p className="text-xs text-muted-foreground line-clamp-2">
+                          {notification.message}
+                        </p>
+                      </div>
+
+                      {/* Arrow for clickable notifications */}
+                      {notification.movieId && (
+                        <div className="flex items-center">
+                          <ChevronRight className="w-4 h-4 text-muted-foreground" />
+                        </div>
+                      )}
+                    </div>
+                  </motion.button>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
     </MainLayout>
   );
