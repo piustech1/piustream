@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import MainLayout from "@/components/MainLayout";
-import HeroSlider from "@/components/HeroSlider";
+import NetflixHero from "@/components/NetflixHero";
 import ContentRow from "@/components/ContentRow";
 import ContinueWatchingRow from "@/components/ContinueWatchingRow";
 import GenreChips from "@/components/GenreChips";
@@ -54,7 +54,7 @@ const Index = () => {
   return (
     <MainLayout>
       <WelcomeDialog />
-      <HeroSlider movies={heroMovies} />
+      <NetflixHero movies={heroMovies} />
       
       {/* Genre Chips */}
       <GenreChips onGenreSelect={setSelectedGenre} selectedGenre={selectedGenre} />
