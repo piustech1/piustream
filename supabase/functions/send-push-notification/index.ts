@@ -91,12 +91,29 @@ async function sendFCMNotification(
 ): Promise<{ success: boolean; error?: string }> {
   const url = `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`;
 
+  // Truncate body to prevent "message too big" error (max ~4KB total payload)
+  const truncatedBody = notification.body.length > 500 
+    ? notification.body.substring(0, 497) + "..." 
+    : notification.body;
+
+  const truncatedTitle = notification.title.length > 100
+    ? notification.title.substring(0, 97) + "..."
+    : notification.title;
+
+  // Clean data object - only include essential string data
+  const cleanData: Record<string, string> = {};
+  if (data) {
+    if (data.link) cleanData.link = data.link.substring(0, 500);
+    if (data.movieId) cleanData.movieId = data.movieId;
+    if (data.type) cleanData.type = data.type;
+  }
+
   const message: any = {
     message: {
       token,
       notification: {
-        title: notification.title,
-        body: notification.body,
+        title: truncatedTitle,
+        body: truncatedBody,
       },
       webpush: {
         notification: {
@@ -109,17 +126,17 @@ async function sendFCMNotification(
     },
   };
 
-  // Add image if provided
-  if (notification.image) {
+  // Add image if provided and valid URL
+  if (notification.image && notification.image.startsWith("http")) {
     message.message.notification.image = notification.image;
     message.message.webpush.notification.image = notification.image;
   }
 
   // Add custom data
-  if (data) {
-    message.message.data = data;
-    if (data.link) {
-      message.message.webpush.fcm_options.link = data.link;
+  if (Object.keys(cleanData).length > 0) {
+    message.message.data = cleanData;
+    if (cleanData.link) {
+      message.message.webpush.fcm_options.link = cleanData.link;
     }
   }
 

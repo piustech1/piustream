@@ -74,19 +74,36 @@ const AdminNotifications = () => {
       const snapshot = await get(tokensRef);
       
       if (!snapshot.exists()) {
-        console.log("No FCM tokens found");
+        console.log("No FCM tokens found in database");
+        toast({ 
+          title: "No subscribers", 
+          description: "No users have enabled push notifications yet.",
+          variant: "destructive"
+        });
         return { sent: 0, failed: 0 };
       }
 
       const tokensData = snapshot.val();
-      const tokens: string[] = Object.values(tokensData).map((item: any) => item.token);
+      const tokens: string[] = [];
+      
+      // Extract tokens properly
+      Object.values(tokensData).forEach((item: any) => {
+        if (item && item.token && typeof item.token === 'string') {
+          tokens.push(item.token);
+        }
+      });
       
       if (tokens.length === 0) {
-        console.log("No tokens to send to");
+        console.log("No valid tokens to send to");
+        toast({ 
+          title: "No valid tokens", 
+          description: "No valid device tokens found.",
+          variant: "destructive"
+        });
         return { sent: 0, failed: 0 };
       }
 
-      console.log(`Sending push to ${tokens.length} devices`);
+      console.log(`Sending push notification to ${tokens.length} devices...`);
 
       // Call edge function to send notifications
       const { data, error } = await supabase.functions.invoke("send-push-notification", {
@@ -97,19 +114,30 @@ const AdminNotifications = () => {
           image: imageUrl || undefined,
           data: {
             link: redirectLink || "/notifications",
+            type: "admin",
           },
         },
       });
 
       if (error) {
         console.error("Edge function error:", error);
-        throw error;
+        toast({ 
+          title: "Push failed", 
+          description: `Edge function error: ${error.message}`,
+          variant: "destructive"
+        });
+        return { sent: 0, failed: tokens.length };
       }
 
       console.log("Push notification result:", data);
-      return { sent: data.sent || 0, failed: data.failed || 0 };
+      return { sent: data?.sent || 0, failed: data?.failed || 0 };
     } catch (error) {
       console.error("Error sending push notifications:", error);
+      toast({ 
+        title: "Error", 
+        description: `Failed to send push: ${error}`,
+        variant: "destructive"
+      });
       return { sent: 0, failed: 0 };
     }
   };
