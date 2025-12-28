@@ -101,22 +101,14 @@
     overflow-x: hidden;
   }
 
-  /* Hide scrollbar but keep functionality */
+  /* Hide all scrollbars completely */
   ::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+    display: none;
   }
 
-  ::-webkit-scrollbar-track {
-    @apply bg-transparent;
-  }
-
-  ::-webkit-scrollbar-thumb {
-    @apply bg-muted-foreground/30 rounded-full;
-  }
-
-  ::-webkit-scrollbar-thumb:hover {
-    @apply bg-muted-foreground/50;
+  * {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
   }
 }
 

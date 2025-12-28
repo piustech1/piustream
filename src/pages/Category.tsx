@@ -1,5 +1,5 @@
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Film, Clock, TrendingUp, Tv, Star } from "lucide-react";
+import { ArrowLeft, Film, Clock, TrendingUp, Tv, Star, Baby, Users, Archive, FileVideo } from "lucide-react";
 import MainLayout from "@/components/MainLayout";
 import MovieCard from "@/components/MovieCard";
 import { useMovies } from "@/hooks/useMovies";
@@ -9,6 +9,10 @@ const categoryConfig: { [key: string]: { title: string; icon: typeof Film } } = 
   new: { title: "New Releases", icon: Clock },
   trending: { title: "Trending", icon: TrendingUp },
   series: { title: "TV Series", icon: Tv },
+  kids: { title: "Kids & Family", icon: Baby },
+  teens: { title: "Teens", icon: Users },
+  documentary: { title: "Documentary", icon: FileVideo },
+  vintage: { title: "Vintage Classics", icon: Archive },
 };
 
 const Category = () => {
@@ -28,6 +32,27 @@ const Category = () => {
         return getTrendingMovies();
       case "series":
         return getSeries();
+      case "kids":
+        return movies.filter(m => 
+          m.genre?.toLowerCase().includes('kids') || 
+          m.genre?.toLowerCase().includes('animation') || 
+          m.section === 'kids'
+        );
+      case "teens":
+        return movies.filter(m => 
+          m.genre?.toLowerCase().includes('teen') || 
+          m.section === 'teens'
+        );
+      case "documentary":
+        return movies.filter(m => 
+          m.genre?.toLowerCase().includes('documentary') || 
+          m.section === 'documentary'
+        );
+      case "vintage":
+        return movies.filter(m => 
+          parseInt(m.year) < 2000 || 
+          m.section === 'vintage'
+        );
       default:
         return movies.filter(m => 
           m.genre?.toLowerCase().includes(category.toLowerCase())
