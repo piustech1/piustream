@@ -13,18 +13,20 @@ import {
   ChevronRight,
   Smartphone,
   Globe,
-  Info
+  Info,
+  BellRing
 } from "lucide-react";
 import { motion } from "framer-motion";
 import MainLayout from "@/components/MainLayout";
 import { Switch } from "@/components/ui/switch";
 import { useAuth } from "@/contexts/AuthContext";
+import { usePushNotifications } from "@/hooks/usePushNotifications";
 import { toast } from "sonner";
 
 const Settings = () => {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
-  const [notifications, setNotifications] = useState(true);
+  const { permission, isSupported, requestPermission, isEnabled } = usePushNotifications();
   const [autoPlay, setAutoPlay] = useState(true);
 
   const handleLogout = async () => {
@@ -37,15 +39,27 @@ const Settings = () => {
     }
   };
 
+  const handleEnablePush = async () => {
+    await requestPermission();
+  };
+
   const settingsGroups = [
     {
-      title: "Preferences",
+      title: "Notifications",
       items: [
         {
-          icon: Bell,
+          icon: BellRing,
           label: "Push Notifications",
-          description: "Get notified about new content",
-          action: <Switch checked={notifications} onCheckedChange={setNotifications} />,
+          description: isEnabled ? "Enabled - You'll receive alerts" : "Enable to get notified about new content",
+          action: isSupported ? (
+            <Switch 
+              checked={isEnabled} 
+              onCheckedChange={handleEnablePush}
+              disabled={isEnabled}
+            />
+          ) : (
+            <span className="text-xs text-muted-foreground">Not supported</span>
+          ),
         },
         {
           icon: Smartphone,
@@ -98,7 +112,7 @@ const Settings = () => {
         {
           icon: Info,
           label: "App Version",
-          description: "MUNOWATCH+ v1.0.0",
+          description: "MunoStream v1.0.0",
         },
         {
           icon: Shield,

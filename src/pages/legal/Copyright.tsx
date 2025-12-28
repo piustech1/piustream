@@ -32,14 +32,14 @@ const Copyright = () => {
           <section className="space-y-3">
             <h2 className="text-base font-semibold text-foreground">Application Copyright</h2>
             <p className="text-sm text-muted-foreground leading-relaxed">
-              © 2024 MUNOWATCH+. All rights reserved. The MUNOWATCH+ name, logo, and application design are the intellectual property of their respective owners.
+              © 2024 MunoStream. All rights reserved. The MunoStream name, logo, and application design are the intellectual property of their respective owners.
             </p>
           </section>
 
           <section className="space-y-3">
             <h2 className="text-base font-semibold text-foreground">Third-Party Content</h2>
             <p className="text-sm text-muted-foreground leading-relaxed">
-              All movie and TV show content, including but not limited to titles, posters, descriptions, and video streams, are the property of their respective copyright holders. MUNOWATCH+ does not claim ownership of any third-party content.
+              All movie and TV show content, including but not limited to titles, posters, descriptions, and video streams, are the property of their respective copyright holders. MunoStream does not claim ownership of any third-party content.
             </p>
           </section>
 

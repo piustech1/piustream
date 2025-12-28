@@ -72,7 +72,7 @@ const AdminNotifications = () => {
     setFormData({
       ...formData,
       title: `🎬 New: ${item.title || item.name}`,
-      message: item.overview?.slice(0, 100) + "..." || "Now available on MUNOWATCH+",
+      message: item.overview?.slice(0, 100) + "..." || "Now available on MunoStream",
       poster: getImageUrl(item.poster_path, "w500"),
       type: item.name ? "new_series" : "new_movie",
     });
@@ -84,7 +84,7 @@ const AdminNotifications = () => {
     setFormData({
       ...formData,
       title: `🎬 New: ${movie.title}`,
-      message: `${movie.title} is now available on MUNOWATCH+. Watch it now!`,
+      message: `${movie.title} is now available on MunoStream. Watch it now!`,
       poster: movie.poster,
       movieId: movie.id,
       type: movie.isSeries ? "new_series" : "new_movie",

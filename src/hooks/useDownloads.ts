@@ -15,7 +15,7 @@ export interface Download {
   progress: number;
 }
 
-const DOWNLOADS_KEY = "munowatch_downloads";
+const DOWNLOADS_KEY = "munostream_downloads";
 
 export const useDownloads = () => {
   const [downloads, setDownloads] = useState<Download[]>([]);

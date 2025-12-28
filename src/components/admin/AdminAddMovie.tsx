@@ -85,7 +85,7 @@ const AdminAddMovie = ({ isSeries }: AdminAddMovieProps) => {
       const notificationsRef = ref(database, "notifications");
       await push(notificationsRef, {
         title: `🎬 New: ${formData.title}`,
-        message: `${formData.title} is now available on MUNOWATCH+. Watch it now!`,
+        message: `${formData.title} is now available on MunoStream. Watch it now!`,
         type: isSeries ? "new_series" : "new_movie",
         poster: formData.poster || null,
         movieId: movieId,

@@ -33,7 +33,7 @@ const Disclaimer = () => {
             <div className="flex items-start gap-3">
               <AlertTriangle className="w-5 h-5 text-destructive flex-shrink-0 mt-0.5" />
               <p className="text-sm text-foreground leading-relaxed">
-                <strong>Important:</strong> MUNOWATCH+ does not host, store, or upload any video content on its servers. All content is sourced from third-party providers.
+                <strong>Important:</strong> MunoStream does not host, store, or upload any video content on its servers. All content is sourced from third-party providers.
               </p>
             </div>
           </div>
@@ -41,7 +41,7 @@ const Disclaimer = () => {
           <section className="space-y-3">
             <h2 className="text-base font-semibold text-foreground">Content Sources</h2>
             <p className="text-sm text-muted-foreground leading-relaxed">
-              MUNOWATCH+ acts as a search engine that indexes content available on the internet. We do not control, verify, or endorse the content provided by third-party sources. All video streams are hosted on external servers.
+              MunoStream acts as a search engine that indexes content available on the internet. We do not control, verify, or endorse the content provided by third-party sources. All video streams are hosted on external servers.
             </p>
           </section>
 

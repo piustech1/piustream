@@ -29,8 +29,8 @@ const TopNav = () => {
         {/* Logo */}
         <Link to="/" className="flex items-center gap-2">
           <span className="text-xl md:text-2xl font-bold">
-            <span className="text-foreground">MUNO</span>
-            <span className="text-primary neon-text">WATCH+</span>
+            <span className="text-foreground">Muno</span>
+            <span className="text-primary neon-text">Stream</span>
           </span>
         </Link>
 

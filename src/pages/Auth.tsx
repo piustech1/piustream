@@ -34,7 +34,7 @@ const Auth = () => {
           return;
         }
         await signUp(formData.email, formData.password, formData.name);
-        toast({ title: "Account created!", description: "Welcome to MUNOWATCH+." });
+        toast({ title: "Account created!", description: "Welcome to MunoStream." });
       }
       navigate("/");
     } catch (error: any) {
@@ -54,8 +54,8 @@ const Auth = () => {
       <div className="p-4">
         <Link to="/" className="inline-block">
           <span className="text-2xl font-bold">
-            <span className="text-foreground">MUNO</span>
-            <span className="text-primary neon-text">WATCH+</span>
+            <span className="text-foreground">Muno</span>
+            <span className="text-primary neon-text">Stream</span>
           </span>
         </Link>
       </div>
@@ -74,7 +74,7 @@ const Auth = () => {
             <p className="text-muted-foreground mb-6">
               {isLogin 
                 ? "Sign in to continue watching" 
-                : "Join MUNOWATCH+ for free"
+                : "Join MunoStream for free"
               }
             </p>
 

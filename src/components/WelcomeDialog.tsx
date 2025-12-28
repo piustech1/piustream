@@ -7,14 +7,14 @@ const WelcomeDialog = () => {
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
-    const hasVisited = localStorage.getItem("munowatch_visited");
+    const hasVisited = localStorage.getItem("munostream_visited");
     if (!hasVisited) {
       setTimeout(() => setIsOpen(true), 1500);
     }
   }, []);
 
   const handleClose = () => {
-    localStorage.setItem("munowatch_visited", "true");
+    localStorage.setItem("munostream_visited", "true");
     setIsOpen(false);
   };
 
@@ -67,7 +67,7 @@ const WelcomeDialog = () => {
             <div className="text-center mb-4">
               <div className="flex items-center justify-center gap-2 mb-2">
                 <Sparkles className="w-5 h-5 text-primary" />
-                <h2 className="text-2xl font-bold text-foreground">Welcome to MUNOWATCH+</h2>
+                <h2 className="text-2xl font-bold text-foreground">Welcome to MunoStream</h2>
                 <Sparkles className="w-5 h-5 text-primary" />
               </div>
               <p className="text-muted-foreground text-sm">
