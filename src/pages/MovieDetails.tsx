@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Play, Share2, Star, Calendar, Film, AlertCircle, Download, ChevronDown } from "lucide-react";
+import { ArrowLeft, Play, Share2, Star, Calendar, Film, AlertCircle, Download, ChevronDown, Lock } from "lucide-react";
 import { motion } from "framer-motion";
 import MainLayout from "@/components/MainLayout";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,7 @@ import ContentRow from "@/components/ContentRow";
 import { useMovie, useMovies } from "@/hooks/useMovies";
 import { useContinueWatching } from "@/hooks/useContinueWatching";
 import { useDownloads } from "@/hooks/useDownloads";
+import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import {
@@ -28,6 +29,7 @@ interface SelectedEpisode {
 const MovieDetails = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { movie, loading } = useMovie(id || "");
   const { movies } = useMovies();
   const { saveProgress, getProgress } = useContinueWatching();
@@ -273,6 +275,18 @@ const MovieDetails = () => {
     : "";
 
   const startPlayback = () => {
+    // Check if user is authenticated
+    if (!user) {
+      toast.error("Please sign in to watch", {
+        description: "Create an account or login to enjoy movies",
+        action: {
+          label: "Sign In",
+          onClick: () => navigate("/auth"),
+        },
+      });
+      return;
+    }
+
     // Stop any currently playing video first
     if (videoRef.current) {
       videoRef.current.pause();
@@ -604,12 +618,16 @@ const MovieDetails = () => {
               </div>
             )}
 
-            {/* Similar Movies */}
-            {similarMovies.length > 0 && (
-              <div className="-mx-4">
-                <ContentRow title="You May Also Like" movies={similarMovies} />
-              </div>
-            )}
+            {/* More Like This - Always show similar content */}
+            <div className="-mx-4">
+              <ContentRow 
+                title="More Like This" 
+                movies={similarMovies.length > 0 
+                  ? similarMovies 
+                  : movies.filter(m => m.id !== movie.id).slice(0, 10)
+                } 
+              />
+            </div>
           </div>
         </motion.div>
       </div>

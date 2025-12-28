@@ -8,6 +8,9 @@ interface Notification {
   message: string;
   timestamp: number;
   read?: boolean;
+  type?: "new_movie" | "new_series" | "update" | "announcement" | "promo";
+  poster?: string;
+  movieId?: string;
 }
 
 export const useNotifications = () => {
