@@ -1,11 +1,12 @@
 import { useState, useEffect } from "react";
-import { Send, Loader2, Bell, Film, Tv, Megaphone, Gift, RefreshCw, Image, Search } from "lucide-react";
+import { Send, Loader2, Bell, Film, Tv, Megaphone, Gift, RefreshCw, Image, Search, Smartphone } from "lucide-react";
 import { ref, push, onValue } from "firebase/database";
 import { database } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
 import { motion } from "framer-motion";
 import { searchMovies, searchTVShows, getImageUrl, TMDBMovie } from "@/lib/tmdb";
+import { usePushNotifications } from "@/hooks/usePushNotifications";
 
 interface Movie {
   id: string;
@@ -26,6 +27,7 @@ const notificationTypes = [
 
 const AdminNotifications = () => {
   const [loading, setLoading] = useState(false);
+  const [testLoading, setTestLoading] = useState(false);
   const [movies, setMovies] = useState<Movie[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<TMDBMovie[]>([]);
@@ -37,6 +39,44 @@ const AdminNotifications = () => {
     poster: "",
     movieId: "",
   });
+  
+  const { token, isEnabled, requestPermission } = usePushNotifications();
+
+  const sendTestNotification = async () => {
+    if (!isEnabled) {
+      const granted = await requestPermission();
+      if (!granted) return;
+    }
+    
+    const currentToken = token || localStorage.getItem("munostream_fcm_token");
+    if (!currentToken) {
+      toast({ title: "No device token", description: "Enable notifications first.", variant: "destructive" });
+      return;
+    }
+
+    setTestLoading(true);
+    try {
+      // Show a local notification directly via service worker
+      if ("serviceWorker" in navigator && "Notification" in window && Notification.permission === "granted") {
+        const registration = await navigator.serviceWorker.ready;
+        await registration.showNotification("🎬 Test Notification", {
+          body: "Push notifications are working! You'll receive alerts for new content.",
+          icon: "/favicon.ico",
+          badge: "/favicon.ico",
+          tag: "test-notification",
+          data: { test: true },
+        } as NotificationOptions);
+        toast({ title: "Test notification sent!", description: "Check your device notifications." });
+      } else {
+        toast({ title: "Cannot send test", description: "Notifications not available.", variant: "destructive" });
+      }
+    } catch (error) {
+      console.error("Test notification error:", error);
+      toast({ title: "Failed to send test", variant: "destructive" });
+    } finally {
+      setTestLoading(false);
+    }
+  };
 
   // Fetch movies for quick selection
   useEffect(() => {
@@ -126,14 +166,26 @@ const AdminNotifications = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <div className="p-3 rounded-xl bg-gradient-to-br from-primary/20 to-primary/5">
-          <Bell className="w-6 h-6 text-primary" />
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div className="flex items-center gap-3">
+          <div className="p-3 rounded-xl bg-gradient-to-br from-primary/20 to-primary/5">
+            <Bell className="w-6 h-6 text-primary" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold text-foreground">Send Notification</h1>
+            <p className="text-sm text-muted-foreground">Broadcast messages to all app users</p>
+          </div>
         </div>
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">Send Notification</h1>
-          <p className="text-sm text-muted-foreground">Broadcast messages to all app users</p>
-        </div>
+        
+        <Button
+          onClick={sendTestNotification}
+          disabled={testLoading}
+          variant="outline"
+          className="gap-2"
+        >
+          {testLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Smartphone className="w-4 h-4" />}
+          Test on This Device
+        </Button>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
