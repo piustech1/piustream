@@ -195,21 +195,28 @@ const Welcome = () => {
           </motion.div>
         </div>
 
-        {/* Scroll Indicator */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 1 }}
-          className="absolute bottom-10 left-1/2 -translate-x-1/2"
-        >
+        {/* Backdrop Indicators */}
+        {backdropMovies.length > 1 && (
           <motion.div
-            animate={{ y: [0, 10, 0] }}
-            transition={{ duration: 2, repeat: Infinity }}
-            className="w-6 h-10 border-2 border-muted-foreground/30 rounded-full flex items-start justify-center p-2"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.8 }}
+            className="absolute bottom-8 left-1/2 -translate-x-1/2 flex items-center gap-2"
           >
-            <div className="w-1.5 h-2.5 bg-primary rounded-full" />
+            {backdropMovies.map((movie, index) => (
+              <button
+                key={movie.id}
+                onClick={() => setCurrentBackdropIndex(index)}
+                className={`transition-all duration-300 rounded-full ${
+                  index === currentBackdropIndex
+                    ? "w-8 h-2 bg-primary"
+                    : "w-2 h-2 bg-muted-foreground/40 hover:bg-muted-foreground/60"
+                }`}
+                aria-label={`View backdrop ${index + 1}`}
+              />
+            ))}
           </motion.div>
-        </motion.div>
+        )}
       </section>
 
       {/* Features Section */}
