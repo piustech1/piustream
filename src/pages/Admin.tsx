@@ -77,7 +77,7 @@ const Admin = () => {
             <Menu className="w-5 h-5 text-foreground" />
           </button>
           <span className="font-bold text-foreground">
-            MUNOWATCH <span className="text-primary">ADMIN</span>
+            MunoStream <span className="text-primary">ADMIN</span>
           </span>
           <div className="w-9" />
         </div>

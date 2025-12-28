@@ -119,7 +119,7 @@ const MovieDetails = () => {
       try {
         await navigator.share({
           title: movie?.title,
-          text: `Watch ${movie?.title} on MUNOWATCH+`,
+          text: `Watch ${movie?.title} on MunoStream`,
           url: window.location.href,
         });
       } catch (err) {
