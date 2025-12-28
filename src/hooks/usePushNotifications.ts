@@ -5,7 +5,7 @@ import { database } from "@/lib/firebase";
 import app from "@/lib/firebase";
 import { useToast } from "@/hooks/use-toast";
 
-const VAPID_KEY = "BLBz4Qh8n2VqZOcjqJI4jmL9uVqY_tGPnYr7zQZVrJk8kNnYqJ9kZQvV5ZqYnJkL8n2VqZOcjqJI4jmL9uVqY";
+const VAPID_KEY = "BHmApSRO5gd4hk-n2IDARVVIUuyYajgeZzzcGO7h-fG5nuMs7_6_ATA-Vtxb8f9e_bJx390WmrNOK5rnXKXWrCo";
 
 export const usePushNotifications = () => {
   const [permission, setPermission] = useState<NotificationPermission>("default");
