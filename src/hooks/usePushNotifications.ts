@@ -38,54 +38,103 @@ export const usePushNotifications = () => {
       return false;
     }
 
+    if (typeof window !== "undefined" && window.location.protocol !== "https:" && window.location.hostname !== "localhost") {
+      toast({
+        title: "Requires HTTPS",
+        description: "Push notifications require HTTPS.",
+        variant: "destructive",
+      });
+      return false;
+    }
+
     try {
       const result = await Notification.requestPermission();
       setPermission(result);
 
-      if (result === "granted") {
-        const messaging = getMessaging(app);
-        
-        // Register service worker
-        const registration = await navigator.serviceWorker.register("/firebase-messaging-sw.js");
-        
-        // Get FCM token
-        const fcmToken = await getToken(messaging, {
-          vapidKey: VAPID_KEY,
-          serviceWorkerRegistration: registration,
-        });
-
-        if (fcmToken) {
-          setToken(fcmToken);
-          
-          // Store token in Firebase for sending notifications later
-          const tokenRef = ref(database, `fcmTokens/${fcmToken.substring(0, 20)}`);
-          await set(tokenRef, {
-            token: fcmToken,
-            createdAt: Date.now(),
-            userAgent: navigator.userAgent,
-          });
-
-          toast({
-            title: "Notifications Enabled",
-            description: "You'll receive alerts for new movies and updates.",
-          });
-          
-          return true;
-        }
-      } else {
+      if (result !== "granted") {
         toast({
           title: "Permission Denied",
           description: "You won't receive push notifications.",
           variant: "destructive",
         });
+        return false;
       }
-      
-      return false;
-    } catch (error) {
-      console.error("Error requesting notification permission:", error);
+
+      const messaging = getMessaging(app);
+
+      let registration: ServiceWorkerRegistration;
+      try {
+        registration = await navigator.serviceWorker.register("/firebase-messaging-sw.js", { scope: "/" });
+        await navigator.serviceWorker.ready;
+      } catch (e) {
+        console.error("Service worker registration failed:", e);
+        toast({
+          title: "Service Worker Error",
+          description: "Failed to register the notification service worker.",
+          variant: "destructive",
+        });
+        return false;
+      }
+
+      let fcmToken: string | null = null;
+      try {
+        fcmToken = await getToken(messaging, {
+          vapidKey: VAPID_KEY,
+          serviceWorkerRegistration: registration,
+        });
+      } catch (e: any) {
+        console.error("FCM getToken failed:", e);
+        const code = e?.code ? ` (${e.code})` : "";
+        toast({
+          title: "FCM Error",
+          description: `Failed to get notification token${code}.`,
+          variant: "destructive",
+        });
+        return false;
+      }
+
+      if (!fcmToken) {
+        toast({
+          title: "FCM Error",
+          description: "No notification token was returned. Please try again.",
+          variant: "destructive",
+        });
+        return false;
+      }
+
+      setToken(fcmToken);
+      try {
+        localStorage.setItem("munostream_fcm_token", fcmToken);
+      } catch {
+        // ignore
+      }
+
+      // Store token in Firebase for sending notifications later (non-blocking)
+      try {
+        const tokenRef = ref(database, `fcmTokens/${fcmToken.substring(0, 20)}`);
+        await set(tokenRef, {
+          token: fcmToken,
+          createdAt: Date.now(),
+          userAgent: navigator.userAgent,
+        });
+      } catch (e) {
+        // Token storage failing shouldn't block enabling notifications.
+        console.warn("Failed to save FCM token to database:", e);
+      }
+
+      toast({
+        title: "Notifications Enabled",
+        description: "You'll receive alerts for new movies and updates.",
+      });
+
+      return true;
+    } catch (error: any) {
+      console.error("Error enabling push notifications:", error);
+      const code = error?.code ? ` (${error.code})` : "";
+      const message = error?.message ? `: ${error.message}` : "";
       toast({
         title: "Error",
-        description: "Failed to enable notifications. Please try again.",
+        description: `Failed to enable notifications${code}${message}`,
         variant: "destructive",
       });
       return false;
@@ -94,31 +143,20 @@ export const usePushNotifications = () => {
 
   // Listen for foreground messages
   useEffect(() => {
-    if (!isSupported_) return;
+    if (!isSupported_ || permission !== "granted") return;
 
-    const setupForegroundListener = async () => {
-      try {
-        const messaging = getMessaging(app);
-        
-        const unsubscribe = onMessage(messaging, (payload) => {
-          console.log("Foreground message received:", payload);
-          
-          // Show toast for foreground notifications
-          toast({
-            title: payload.notification?.title || payload.data?.title || "New Notification",
-            description: payload.notification?.body || payload.data?.message,
-          });
-        });
+    const messaging = getMessaging(app);
+    const unsubscribe = onMessage(messaging, (payload) => {
+      console.log("Foreground message received:", payload);
 
-        return unsubscribe;
-      } catch (error) {
-        console.error("Error setting up foreground listener:", error);
-      }
-    };
+      // Show toast for foreground notifications
+      toast({
+        title: payload.notification?.title || payload.data?.title || "New Notification",
+        description: payload.notification?.body || payload.data?.message,
+      });
+    });
 
-    if (permission === "granted") {
-      setupForegroundListener();
-    }
+    return () => unsubscribe();
   }, [isSupported_, permission, toast]);
 
   return {
