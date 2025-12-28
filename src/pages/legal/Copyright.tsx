@@ -32,7 +32,7 @@ const Copyright = () => {
           <section className="space-y-3">
             <h2 className="text-base font-semibold text-foreground">Application Copyright</h2>
             <p className="text-sm text-muted-foreground leading-relaxed">
-              © 2024 MunoStream. All rights reserved. The MunoStream name, logo, and application design are the intellectual property of their respective owners.
+              © 2026 MunoStream. All rights reserved. The MunoStream name, logo, and application design are the intellectual property of their respective owners.
             </p>
           </section>
 
