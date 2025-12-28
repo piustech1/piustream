@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { Search, Loader2 } from "lucide-react";
-import { ref, push, set } from "firebase/database";
+import { ref, push, set, get } from "firebase/database";
 import { database } from "@/lib/firebase";
 import { searchMovies, searchTVShows, getImageUrl, TMDBMovie } from "@/lib/tmdb";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
 
 interface AdminAddMovieProps {
   isSeries: boolean;
@@ -59,6 +60,52 @@ const AdminAddMovie = ({ isSeries }: AdminAddMovieProps) => {
     setSearchQuery("");
   };
 
+  // Send push notifications to all users
+  const sendPushToAllUsers = async (title: string, body: string, imageUrl?: string, movieId?: string) => {
+    try {
+      // Get all FCM tokens from Firebase
+      const tokensRef = ref(database, "fcmTokens");
+      const snapshot = await get(tokensRef);
+      
+      if (!snapshot.exists()) {
+        console.log("No FCM tokens found");
+        return;
+      }
+
+      const tokensData = snapshot.val();
+      const tokens: string[] = Object.values(tokensData).map((item: any) => item.token);
+      
+      if (tokens.length === 0) {
+        console.log("No tokens to send to");
+        return;
+      }
+
+      console.log(`Sending push to ${tokens.length} devices for new content`);
+
+      // Call edge function
+      const { data, error } = await supabase.functions.invoke("send-push-notification", {
+        body: {
+          tokens,
+          title,
+          body,
+          image: imageUrl || undefined,
+          data: {
+            movieId: movieId || "",
+            link: movieId ? `/movie/${movieId}` : "/",
+          },
+        },
+      });
+
+      if (error) {
+        console.error("Push notification error:", error);
+      } else {
+        console.log("Push notification result:", data);
+      }
+    } catch (error) {
+      console.error("Error sending push notifications:", error);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
@@ -89,11 +136,20 @@ const AdminAddMovie = ({ isSeries }: AdminAddMovieProps) => {
         type: isSeries ? "new_series" : "new_movie",
         poster: formData.poster || null,
         movieId: movieId,
+        redirectLink: `/movie/${movieId}`,
         timestamp: Date.now(),
         read: false,
       });
 
-      toast({ title: `${isSeries ? "Series" : "Movie"} added successfully!` });
+      // Send push notifications to all registered devices
+      await sendPushToAllUsers(
+        `🎬 New: ${formData.title}`,
+        `${formData.title} is now available on MunoStream!`,
+        formData.poster,
+        movieId || undefined
+      );
+
+      toast({ title: `${isSeries ? "Series" : "Movie"} added & notified users!` });
       
       // Reset form
       setFormData({

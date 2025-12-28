@@ -1,43 +1,31 @@
 import { useState, useEffect } from "react";
-import { Send, Loader2, Bell, Film, Tv, Megaphone, Gift, RefreshCw, Image, Search, Smartphone } from "lucide-react";
-import { ref, push, onValue } from "firebase/database";
+import { Send, Loader2, Bell, Megaphone, Gift, RefreshCw, Image as ImageIcon, Smartphone, Link as LinkIcon } from "lucide-react";
+import { ref, push, onValue, get } from "firebase/database";
 import { database } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
 import { motion } from "framer-motion";
-import { searchMovies, searchTVShows, getImageUrl, TMDBMovie } from "@/lib/tmdb";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
+import { supabase } from "@/integrations/supabase/client";
 
-interface Movie {
-  id: string;
-  title: string;
-  poster: string;
-  isSeries?: boolean;
-}
-
-type NotificationType = "new_movie" | "new_series" | "update" | "announcement" | "promo";
+type NotificationType = "update" | "announcement" | "promo" | "news";
 
 const notificationTypes = [
-  { value: "new_movie", label: "New Movie", icon: Film, color: "from-blue-500 to-purple-500" },
-  { value: "new_series", label: "New Series", icon: Tv, color: "from-green-500 to-teal-500" },
-  { value: "update", label: "Update", icon: RefreshCw, color: "from-orange-500 to-yellow-500" },
   { value: "announcement", label: "Announcement", icon: Megaphone, color: "from-pink-500 to-red-500" },
+  { value: "update", label: "Update", icon: RefreshCw, color: "from-orange-500 to-yellow-500" },
   { value: "promo", label: "Promo", icon: Gift, color: "from-purple-500 to-indigo-500" },
+  { value: "news", label: "News", icon: Bell, color: "from-blue-500 to-cyan-500" },
 ] as const;
 
 const AdminNotifications = () => {
   const [loading, setLoading] = useState(false);
   const [testLoading, setTestLoading] = useState(false);
-  const [movies, setMovies] = useState<Movie[]>([]);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<TMDBMovie[]>([]);
-  const [searching, setSearching] = useState(false);
   const [formData, setFormData] = useState({
     title: "",
     message: "",
     type: "announcement" as NotificationType,
-    poster: "",
-    movieId: "",
+    imageUrl: "",
+    redirectLink: "",
   });
   
   const { token, isEnabled, requestPermission } = usePushNotifications();
@@ -78,83 +66,92 @@ const AdminNotifications = () => {
     }
   };
 
-  // Fetch movies for quick selection
-  useEffect(() => {
-    const moviesRef = ref(database, "movies");
-    const unsubscribe = onValue(moviesRef, (snapshot) => {
-      const data = snapshot.val();
-      if (data) {
-        const moviesArray = Object.entries(data).map(([id, movie]) => ({
-          id,
-          ...(movie as Omit<Movie, "id">),
-        }));
-        setMovies(moviesArray.slice(-20).reverse()); // Last 20 movies
-      }
-    });
-    return () => unsubscribe();
-  }, []);
-
-  const handleSearch = async () => {
-    if (!searchQuery.trim()) return;
-    setSearching(true);
+  // Fetch all FCM tokens from Firebase and send push notifications
+  const sendPushToAllUsers = async (title: string, body: string, imageUrl?: string, redirectLink?: string) => {
     try {
-      const movieResults = await searchMovies(searchQuery);
-      const tvResults = await searchTVShows(searchQuery);
-      setSearchResults([...movieResults, ...tvResults].slice(0, 8));
-    } catch {
-      toast({ title: "Search failed", variant: "destructive" });
-    } finally {
-      setSearching(false);
+      // Get all FCM tokens from Firebase
+      const tokensRef = ref(database, "fcmTokens");
+      const snapshot = await get(tokensRef);
+      
+      if (!snapshot.exists()) {
+        console.log("No FCM tokens found");
+        return { sent: 0, failed: 0 };
+      }
+
+      const tokensData = snapshot.val();
+      const tokens: string[] = Object.values(tokensData).map((item: any) => item.token);
+      
+      if (tokens.length === 0) {
+        console.log("No tokens to send to");
+        return { sent: 0, failed: 0 };
+      }
+
+      console.log(`Sending push to ${tokens.length} devices`);
+
+      // Call edge function to send notifications
+      const { data, error } = await supabase.functions.invoke("send-push-notification", {
+        body: {
+          tokens,
+          title,
+          body,
+          image: imageUrl || undefined,
+          data: {
+            link: redirectLink || "/notifications",
+          },
+        },
+      });
+
+      if (error) {
+        console.error("Edge function error:", error);
+        throw error;
+      }
+
+      console.log("Push notification result:", data);
+      return { sent: data.sent || 0, failed: data.failed || 0 };
+    } catch (error) {
+      console.error("Error sending push notifications:", error);
+      return { sent: 0, failed: 0 };
     }
-  };
-
-  const selectTMDBItem = (item: TMDBMovie) => {
-    setFormData({
-      ...formData,
-      title: `🎬 New: ${item.title || item.name}`,
-      message: item.overview?.slice(0, 100) + "..." || "Now available on MunoStream",
-      poster: getImageUrl(item.poster_path, "w500"),
-      type: item.name ? "new_series" : "new_movie",
-    });
-    setSearchResults([]);
-    setSearchQuery("");
-  };
-
-  const selectMovie = (movie: Movie) => {
-    setFormData({
-      ...formData,
-      title: `🎬 New: ${movie.title}`,
-      message: `${movie.title} is now available on MunoStream. Watch it now!`,
-      poster: movie.poster,
-      movieId: movie.id,
-      type: movie.isSeries ? "new_series" : "new_movie",
-    });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
     if (!formData.title.trim() || !formData.message.trim()) {
-      toast({ title: "Please fill in all fields", variant: "destructive" });
+      toast({ title: "Please fill in title and message", variant: "destructive" });
       return;
     }
 
     setLoading(true);
     try {
+      // Save notification to Firebase
       const notificationsRef = ref(database, "notifications");
       await push(notificationsRef, {
         title: formData.title,
         message: formData.message,
         type: formData.type,
-        poster: formData.poster || null,
-        movieId: formData.movieId || null,
+        imageUrl: formData.imageUrl || null,
+        redirectLink: formData.redirectLink || null,
         timestamp: Date.now(),
         read: false,
       });
 
-      toast({ title: "Notification sent successfully!" });
-      setFormData({ title: "", message: "", type: "announcement", poster: "", movieId: "" });
+      // Send push notifications to all users
+      const pushResult = await sendPushToAllUsers(
+        formData.title,
+        formData.message,
+        formData.imageUrl,
+        formData.redirectLink
+      );
+
+      toast({ 
+        title: "Notification sent!", 
+        description: `Saved & pushed to ${pushResult.sent} devices.`
+      });
+      
+      setFormData({ title: "", message: "", type: "announcement", imageUrl: "", redirectLink: "" });
     } catch (error) {
+      console.error("Error sending notification:", error);
       toast({ title: "Failed to send notification", variant: "destructive" });
     } finally {
       setLoading(false);
@@ -173,7 +170,7 @@ const AdminNotifications = () => {
           </div>
           <div>
             <h1 className="text-2xl font-bold text-foreground">Send Notification</h1>
-            <p className="text-sm text-muted-foreground">Broadcast messages to all app users</p>
+            <p className="text-sm text-muted-foreground">Broadcast updates, news & promos to all users</p>
           </div>
         </div>
         
@@ -199,7 +196,7 @@ const AdminNotifications = () => {
             {/* Notification Type Selector */}
             <div>
               <label className="block text-sm font-medium text-foreground mb-3">Notification Type</label>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {notificationTypes.map((type) => {
                   const Icon = type.icon;
                   const isSelected = formData.type === type.value;
@@ -226,71 +223,6 @@ const AdminNotifications = () => {
               </div>
             </div>
 
-            {/* TMDB Search */}
-            <div>
-              <label className="block text-sm font-medium text-foreground mb-2">Search TMDB (Optional)</label>
-              <div className="flex gap-2">
-                <div className="relative flex-1">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), handleSearch())}
-                    placeholder="Search movie or series..."
-                    className="w-full pl-10 pr-4 py-2.5 bg-muted rounded-xl text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-                  />
-                </div>
-                <Button type="button" onClick={handleSearch} disabled={searching} variant="outline">
-                  {searching ? <Loader2 className="w-4 h-4 animate-spin" /> : "Search"}
-                </Button>
-              </div>
-              
-              {searchResults.length > 0 && (
-                <div className="mt-3 grid grid-cols-4 gap-2">
-                  {searchResults.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => selectTMDBItem(item)}
-                      className="rounded-lg overflow-hidden hover:ring-2 hover:ring-primary transition-all"
-                    >
-                      <img
-                        src={getImageUrl(item.poster_path)}
-                        alt={item.title || item.name}
-                        className="w-full aspect-[2/3] object-cover"
-                      />
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Quick Select from Recent Movies */}
-            {movies.length > 0 && (
-              <div>
-                <label className="block text-sm font-medium text-foreground mb-2">Quick Select (Recent Uploads)</label>
-                <div className="flex gap-2 overflow-x-auto pb-2">
-                  {movies.slice(0, 8).map((movie) => (
-                    <button
-                      key={movie.id}
-                      type="button"
-                      onClick={() => selectMovie(movie)}
-                      className={`flex-shrink-0 w-14 rounded-lg overflow-hidden transition-all ${
-                        formData.movieId === movie.id ? "ring-2 ring-primary" : "hover:ring-2 hover:ring-muted-foreground/50"
-                      }`}
-                    >
-                      <img
-                        src={movie.poster}
-                        alt={movie.title}
-                        className="w-full aspect-[2/3] object-cover"
-                      />
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
             {/* Title Input */}
             <div>
               <label className="block text-sm font-medium text-foreground mb-2">Title *</label>
@@ -298,7 +230,7 @@ const AdminNotifications = () => {
                 type="text"
                 value={formData.title}
                 onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                placeholder="e.g., 🎬 New Movie Alert!"
+                placeholder="e.g., 🎉 Big Announcement!"
                 required
                 className="w-full px-4 py-2.5 bg-muted rounded-xl text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
               />
@@ -317,21 +249,39 @@ const AdminNotifications = () => {
               />
             </div>
 
-            {/* Poster URL */}
+            {/* Image URL (Optional) */}
             <div>
               <label className="block text-sm font-medium text-foreground mb-2">
                 <span className="flex items-center gap-2">
-                  <Image className="w-4 h-4" />
-                  Poster URL (Optional)
+                  <ImageIcon className="w-4 h-4" />
+                  Image URL (Optional)
                 </span>
               </label>
               <input
                 type="url"
-                value={formData.poster}
-                onChange={(e) => setFormData({ ...formData, poster: e.target.value })}
-                placeholder="https://image.tmdb.org/..."
+                value={formData.imageUrl}
+                onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
+                placeholder="https://example.com/image.jpg"
                 className="w-full px-4 py-2.5 bg-muted rounded-xl text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
               />
+            </div>
+
+            {/* Redirect Link (Optional) */}
+            <div>
+              <label className="block text-sm font-medium text-foreground mb-2">
+                <span className="flex items-center gap-2">
+                  <LinkIcon className="w-4 h-4" />
+                  Redirect Link (Optional)
+                </span>
+              </label>
+              <input
+                type="url"
+                value={formData.redirectLink}
+                onChange={(e) => setFormData({ ...formData, redirectLink: e.target.value })}
+                placeholder="https://munostream.com/promo"
+                className="w-full px-4 py-2.5 bg-muted rounded-xl text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+              />
+              <p className="text-xs text-muted-foreground mt-1">Where users go when they click the notification</p>
             </div>
 
             <Button type="submit" className="w-full h-12 text-base" disabled={loading}>
@@ -365,8 +315,8 @@ const AdminNotifications = () => {
                 <div className="flex gap-3">
                   {/* Icon */}
                   <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${selectedType?.color || "from-primary to-primary/60"} flex items-center justify-center flex-shrink-0`}>
-                    {formData.poster ? (
-                      <img src={formData.poster} alt="Poster" className="w-full h-full object-cover rounded-xl" />
+                    {formData.imageUrl ? (
+                      <img src={formData.imageUrl} alt="Preview" className="w-full h-full object-cover rounded-xl" />
                     ) : (
                       <TypeIcon className="w-6 h-6 text-white" />
                     )}
@@ -386,6 +336,11 @@ const AdminNotifications = () => {
                     <p className="text-xs text-muted-foreground line-clamp-2">
                       {formData.message || "Your message will appear here..."}
                     </p>
+                    {formData.redirectLink && (
+                      <p className="text-xs text-primary mt-1 truncate">
+                        → {formData.redirectLink}
+                      </p>
+                    )}
                   </div>
                 </div>
               ) : (
@@ -395,14 +350,15 @@ const AdminNotifications = () => {
               )}
             </div>
 
-            {/* Large Poster Preview */}
-            {formData.poster && (
+            {/* Large Image Preview */}
+            {formData.imageUrl && (
               <div className="px-4 pb-4">
                 <div className="rounded-xl overflow-hidden">
                   <img 
-                    src={formData.poster} 
-                    alt="Notification Poster" 
+                    src={formData.imageUrl} 
+                    alt="Notification Image" 
                     className="w-full h-48 object-cover"
+                    onError={(e) => (e.currentTarget.style.display = 'none')}
                   />
                 </div>
               </div>
@@ -414,9 +370,10 @@ const AdminNotifications = () => {
             <h4 className="text-sm font-semibold text-foreground mb-2">💡 Tips</h4>
             <ul className="text-xs text-muted-foreground space-y-1">
               <li>• Use emojis to make notifications more engaging</li>
-              <li>• Add a poster image for new movie/series notifications</li>
-              <li>• Keep messages short and actionable</li>
-              <li>• Use "New Movie" or "New Series" type when uploading content</li>
+              <li>• Add an image URL for visual notifications</li>
+              <li>• Include a redirect link to drive user action</li>
+              <li>• Keep messages short and clear</li>
+              <li>• New movies/series auto-notify when uploaded</li>
             </ul>
           </div>
         </motion.div>

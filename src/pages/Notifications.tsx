@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bell, Film, Tv, Megaphone, Gift, RefreshCw, Check, ChevronRight } from "lucide-react";
+import { Bell, Film, Tv, Megaphone, Gift, RefreshCw, Check, ChevronRight, Newspaper } from "lucide-react";
 import { motion } from "framer-motion";
 import MainLayout from "@/components/MainLayout";
 import { useNotifications } from "@/hooks/useNotifications";
@@ -15,6 +15,8 @@ const getNotificationIcon = (type?: string) => {
       return { icon: RefreshCw, color: "from-orange-500 to-yellow-500" };
     case "promo":
       return { icon: Gift, color: "from-purple-500 to-indigo-500" };
+    case "news":
+      return { icon: Newspaper, color: "from-blue-500 to-cyan-500" };
     case "announcement":
     default:
       return { icon: Megaphone, color: "from-pink-500 to-red-500" };
@@ -51,9 +53,22 @@ const Notifications = () => {
 
   const handleNotificationClick = (notification: any) => {
     markAsRead(notification.id);
+    
+    // Priority: movieId -> redirectLink -> stay on notifications page
     if (notification.movieId) {
       navigate(`/movie/${notification.movieId}`);
+    } else if (notification.redirectLink) {
+      // Handle external or internal links
+      if (notification.redirectLink.startsWith("http")) {
+        window.open(notification.redirectLink, "_blank");
+      } else {
+        navigate(notification.redirectLink);
+      }
     }
+  };
+
+  const hasClickableAction = (notification: any) => {
+    return notification.movieId || notification.redirectLink;
   };
 
   return (
@@ -134,12 +149,12 @@ const Notifications = () => {
                     }`}
                   >
                     <div className="flex gap-3">
-                      {/* Icon or Poster */}
+                      {/* Icon or Poster/Image */}
                       <div className="flex-shrink-0">
-                        {notification.poster ? (
+                        {(notification.poster || notification.imageUrl) ? (
                           <div className="w-14 h-20 rounded-lg overflow-hidden">
                             <img
-                              src={notification.poster}
+                              src={notification.poster || notification.imageUrl}
                               alt=""
                               className="w-full h-full object-cover"
                             />
@@ -173,7 +188,7 @@ const Notifications = () => {
                       </div>
 
                       {/* Arrow for clickable notifications */}
-                      {notification.movieId && (
+                      {hasClickableAction(notification) && (
                         <div className="flex items-center">
                           <ChevronRight className="w-4 h-4 text-muted-foreground" />
                         </div>
