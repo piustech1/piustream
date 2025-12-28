@@ -1,4 +1,5 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import MainLayout from "@/components/MainLayout";
 import NetflixHero from "@/components/NetflixHero";
 import ContentRow from "@/components/ContentRow";
@@ -7,11 +8,12 @@ import GenreChips from "@/components/GenreChips";
 import WelcomeDialog from "@/components/WelcomeDialog";
 import { SkeletonHero, SkeletonRow } from "@/components/Skeletons";
 import { useMovies } from "@/hooks/useMovies";
+import { useAuth } from "@/contexts/AuthContext";
 import { Lock, Flame, Star, Clock, Tv, Film } from "lucide-react";
-import { useNavigate } from "react-router-dom";
 
 const Index = () => {
   const navigate = useNavigate();
+  const { user, loading: authLoading } = useAuth();
   const [selectedGenre, setSelectedGenre] = useState<string | null>(null);
   const { 
     movies, 
@@ -23,6 +25,13 @@ const Index = () => {
     getSeries 
   } = useMovies();
 
+  // Redirect non-authenticated users to welcome page
+  useEffect(() => {
+    if (!authLoading && !user) {
+      navigate("/welcome", { replace: true });
+    }
+  }, [user, authLoading, navigate]);
+
   // Filter movies by selected genre
   const filteredMovies = useMemo(() => {
     if (!selectedGenre) return null;
@@ -30,6 +39,22 @@ const Index = () => {
       m.genre?.toLowerCase().includes(selectedGenre.toLowerCase())
     );
   }, [movies, selectedGenre]);
+
+  // Show loading while checking auth
+  if (authLoading) {
+    return (
+      <MainLayout>
+        <SkeletonHero />
+        <SkeletonRow />
+        <SkeletonRow />
+      </MainLayout>
+    );
+  }
+
+  // Don't render content if user is not authenticated (redirect will happen)
+  if (!user) {
+    return null;
+  }
 
   if (loading) {
     return (
