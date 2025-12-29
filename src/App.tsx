@@ -4,6 +4,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { PushNotificationDialog } from "@/components/PushNotificationDialog";
 import Index from "./pages/Index";
 import Welcome from "./pages/Welcome";
 import MovieDetails from "./pages/MovieDetails";
@@ -35,6 +36,7 @@ const App = () => (
       <AuthProvider>
         <Toaster />
         <Sonner />
+        <PushNotificationDialog />
         <BrowserRouter>
           <Routes>
             <Route path="/" element={<Index />} />
