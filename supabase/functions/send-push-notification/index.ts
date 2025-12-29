@@ -117,8 +117,8 @@ async function sendFCMNotification(
       },
       webpush: {
         notification: {
-          icon: "/favicon.ico",
-          badge: "/favicon.ico",
+          icon: "/munostream-icon.svg",
+          badge: "/munostream-icon.svg",
           requireInteraction: true,
         },
         fcm_options: {},
