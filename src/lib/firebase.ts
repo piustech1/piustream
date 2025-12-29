@@ -1,8 +1,9 @@
 import { initializeApp } from "firebase/app";
-import { getAuth, GoogleAuthProvider } from "firebase/auth";
+import { getAuth, GoogleAuthProvider, FacebookAuthProvider } from "firebase/auth";
 import { getDatabase } from "firebase/database";
 
 export const googleProvider = new GoogleAuthProvider();
+export const facebookProvider = new FacebookAuthProvider();
 
 const firebaseConfig = {
   apiKey: "AIzaSyA9or1K0pHEqVvruDQKc14cJ4clyAcv5uo",
