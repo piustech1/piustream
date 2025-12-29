@@ -21,8 +21,8 @@ messaging.onBackgroundMessage((payload) => {
   const notificationTitle = payload.notification?.title || payload.data?.title || 'MunoStream';
   const notificationOptions = {
     body: payload.notification?.body || payload.data?.message || '',
-    icon: payload.data?.poster || payload.notification?.image || '/favicon.ico',
-    badge: '/favicon.ico',
+    icon: '/munostream-icon.svg',
+    badge: '/munostream-icon.svg',
     image: payload.notification?.image || payload.data?.poster,
     data: payload.data,
     vibrate: [200, 100, 200],
