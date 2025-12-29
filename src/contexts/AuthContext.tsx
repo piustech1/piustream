@@ -9,7 +9,7 @@ import {
   updateProfile
 } from "firebase/auth";
 import { ref, set, get } from "firebase/database";
-import { auth, database, googleProvider } from "@/lib/firebase";
+import { auth, database, googleProvider, facebookProvider } from "@/lib/firebase";
 import { getMessaging, getToken, isSupported } from "firebase/messaging";
 import app from "@/lib/firebase";
 
@@ -21,6 +21,7 @@ interface AuthContextType {
   signUp: (email: string, password: string, name: string) => Promise<void>;
   login: (email: string, password: string) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
+  signInWithFacebook: () => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -178,12 +179,45 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const signInWithFacebookHandler = async () => {
+    const result = await signInWithPopup(auth, facebookProvider);
+    const user = result.user;
+    
+    // Check if user profile exists
+    const userRef = ref(database, `users/${user.uid}`);
+    const snapshot = await get(userRef);
+    
+    if (!snapshot.exists()) {
+      // Create new user profile
+      await set(userRef, {
+        name: user.displayName || "User",
+        email: user.email,
+        joined: Date.now(),
+        subscription: "free",
+        pushNotificationsEnabled: true,
+      });
+      
+      // Auto-enable push notifications for new users
+      setTimeout(() => {
+        autoEnablePushNotifications();
+      }, 1500);
+    } else {
+      // Existing user - try to enable push if not already
+      const storedToken = localStorage.getItem("munostream_fcm_token");
+      if (!storedToken) {
+        setTimeout(() => {
+          autoEnablePushNotifications();
+        }, 1500);
+      }
+    }
+  };
+
   const logout = async () => {
     await signOut(auth);
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, signUp, login, signInWithGoogle: signInWithGoogleHandler, logout }}>
+    <AuthContext.Provider value={{ user, loading, signUp, login, signInWithGoogle: signInWithGoogleHandler, signInWithFacebook: signInWithFacebookHandler, logout }}>
       {children}
     </AuthContext.Provider>
   );
