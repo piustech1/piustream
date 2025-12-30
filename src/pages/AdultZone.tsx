@@ -98,6 +98,11 @@ const AdultZone = () => {
   };
 
   const startPlayback = () => {
+    // Trigger Android advertisement bridge
+    if (typeof (window as any).Android?.sendData === "function") {
+      (window as any).Android.sendData("Advertisement");
+    }
+
     setVideoError(false);
     setUseIframe(false);
     setIsPlaying(true);
