@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { Tv, Search, Edit2, Trash2, Loader2, ChevronDown, ChevronUp, Play, Info, Film, Check } from "lucide-react";
+import { Tv, Search, Edit2, Trash2, Loader2, ChevronDown, ChevronUp, Play, Info, Film, Check, AlertTriangle, Link } from "lucide-react";
 import { ref, remove, update } from "firebase/database";
 import { database } from "@/lib/firebase";
 import { useMovies, Movie } from "@/hooks/useMovies";
@@ -37,6 +37,7 @@ interface EpisodeWithUrl extends TMDBEpisode {
 const AdminManageSeries = () => {
   const { movies } = useMovies();
   const [searchQuery, setSearchQuery] = useState("");
+  const [filterIncomplete, setFilterIncomplete] = useState(false);
   const [expandedSeries, setExpandedSeries] = useState<string | null>(null);
   
   // Edit modal state
@@ -63,9 +64,46 @@ const AdminManageSeries = () => {
     [movies]
   );
 
-  const filteredSeries = series.filter(s => 
-    s.title.toLowerCase().includes(searchQuery.toLowerCase())
+  // Check if a series has missing episode links
+  const hasIncompleteEpisodes = (seriesItem: Movie): boolean => {
+    if (!seriesItem.episodes) return true;
+    if ((seriesItem as any).incomplete) return true;
+    
+    for (const season of Object.values(seriesItem.episodes)) {
+      for (const episode of Object.values(season)) {
+        if (!episode.streamUrl || episode.streamUrl.trim() === "") {
+          return true;
+        }
+      }
+    }
+    return false;
+  };
+
+  // Count missing links in a series
+  const getMissingLinksCount = (seriesItem: Movie): number => {
+    if (!seriesItem.episodes) return 0;
+    let count = 0;
+    
+    for (const season of Object.values(seriesItem.episodes)) {
+      for (const episode of Object.values(season)) {
+        if (!episode.streamUrl || episode.streamUrl.trim() === "") {
+          count++;
+        }
+      }
+    }
+    return count;
+  };
+
+  const incompleteSeries = useMemo(() => 
+    series.filter(s => hasIncompleteEpisodes(s)),
+    [series]
   );
+
+  const filteredSeries = series.filter(s => {
+    const matchesSearch = s.title.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesFilter = !filterIncomplete || hasIncompleteEpisodes(s);
+    return matchesSearch && matchesFilter;
+  });
 
   const handleDelete = async (seriesId: string) => {
     if (!confirm("Delete this series and all its episodes?")) return;
@@ -269,6 +307,30 @@ const AdminManageSeries = () => {
         Manage Series
       </h1>
 
+      {/* Incomplete Series Alert */}
+      {incompleteSeries.length > 0 && (
+        <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 mb-6">
+          <div className="flex items-center gap-2 mb-2">
+            <AlertTriangle className="w-5 h-5 text-amber-500" />
+            <h3 className="font-semibold text-amber-500">
+              {incompleteSeries.length} Series with Missing Links
+            </h3>
+          </div>
+          <p className="text-sm text-muted-foreground mb-3">
+            These series have episodes without streaming URLs. Click on a series to add the missing links.
+          </p>
+          <Button
+            variant={filterIncomplete ? "default" : "outline"}
+            size="sm"
+            onClick={() => setFilterIncomplete(!filterIncomplete)}
+            className="gap-2"
+          >
+            <Link className="w-4 h-4" />
+            {filterIncomplete ? "Show All Series" : "Show Only Incomplete"}
+          </Button>
+        </div>
+      )}
+
       {/* Search */}
       <div className="relative mb-6">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -282,7 +344,7 @@ const AdminManageSeries = () => {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 gap-4 mb-6">
+      <div className="grid grid-cols-3 gap-4 mb-6">
         <div className="bg-card rounded-xl p-4 border border-border">
           <p className="text-2xl font-bold text-foreground">{series.length}</p>
           <p className="text-sm text-muted-foreground">Total Series</p>
@@ -293,27 +355,47 @@ const AdminManageSeries = () => {
           </p>
           <p className="text-sm text-muted-foreground">Total Episodes</p>
         </div>
+        <div className="bg-card rounded-xl p-4 border border-amber-500/30">
+          <p className="text-2xl font-bold text-amber-500">{incompleteSeries.length}</p>
+          <p className="text-sm text-muted-foreground">Incomplete</p>
+        </div>
       </div>
 
       {/* Series List */}
       <div className="space-y-3">
-        {filteredSeries.map(seriesItem => (
-          <div key={seriesItem.id} className="bg-card rounded-xl border border-border overflow-hidden">
+        {filteredSeries.map(seriesItem => {
+          const isIncomplete = hasIncompleteEpisodes(seriesItem);
+          const missingCount = getMissingLinksCount(seriesItem);
+          
+          return (
+          <div key={seriesItem.id} className={`bg-card rounded-xl border overflow-hidden ${isIncomplete ? 'border-amber-500/50' : 'border-border'}`}>
             {/* Header */}
             <div 
               className="flex items-center gap-3 p-3 cursor-pointer hover:bg-muted/50 transition-colors"
               onClick={() => setExpandedSeries(expandedSeries === seriesItem.id ? null : seriesItem.id)}
             >
-              <img 
-                src={seriesItem.poster} 
-                alt={seriesItem.title} 
-                className="w-12 h-16 object-cover rounded"
-              />
+              <div className="relative">
+                <img 
+                  src={seriesItem.poster} 
+                  alt={seriesItem.title} 
+                  className="w-12 h-16 object-cover rounded"
+                />
+                {isIncomplete && (
+                  <div className="absolute -top-1 -right-1 bg-amber-500 rounded-full p-0.5">
+                    <AlertTriangle className="w-3 h-3 text-white" />
+                  </div>
+                )}
+              </div>
               <div className="flex-1 min-w-0">
                 <h3 className="font-semibold text-foreground truncate">{seriesItem.title}</h3>
                 <p className="text-sm text-muted-foreground">
                   {getSeasonCount(seriesItem)} seasons • {getEpisodeCount(seriesItem)} episodes
                 </p>
+                {isIncomplete && missingCount > 0 && (
+                  <p className="text-xs text-amber-500 mt-1">
+                    ⚠️ {missingCount} episode{missingCount !== 1 ? 's' : ''} missing links
+                  </p>
+                )}
               </div>
               <div className="flex items-center gap-2">
                 <button
@@ -378,7 +460,8 @@ const AdminManageSeries = () => {
               </div>
             )}
           </div>
-        ))}
+          );
+        })}
 
         {filteredSeries.length === 0 && (
           <div className="text-center py-12 text-muted-foreground">

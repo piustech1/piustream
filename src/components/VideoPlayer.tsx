@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, forwardRef, useImperativeHandle, useCallback } from "react";
-import { Play, Pause, Volume2, VolumeX, Maximize, Minimize, SkipBack, SkipForward, PictureInPicture2, AlertCircle } from "lucide-react";
+import { Play, Pause, Volume2, VolumeX, Maximize, Minimize, SkipBack, SkipForward, PictureInPicture2, AlertCircle, Gauge } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 
@@ -20,7 +20,10 @@ export interface VideoPlayerRef {
   getCurrentTime: () => number;
   getDuration: () => number;
   togglePiP: () => void;
+  setPlaybackSpeed: (speed: number) => void;
 }
+
+const PLAYBACK_SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
 const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
   ({ src, title, poster, onError, onTimeUpdate, initialTime = 0, autoPlay = false }, ref) => {
@@ -39,6 +42,8 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
     const [volume, setVolume] = useState(1);
     const [isLoading, setIsLoading] = useState(true);
     const [hasError, setHasError] = useState(false);
+    const [playbackSpeed, setPlaybackSpeed] = useState(1);
+    const [showSpeedMenu, setShowSpeedMenu] = useState(false);
     
     const hideControlsTimeout = useRef<NodeJS.Timeout>();
     const userInteracted = useRef(false);
@@ -58,6 +63,15 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
       }
     }, []);
 
+    // Change playback speed
+    const changePlaybackSpeed = useCallback((speed: number) => {
+      if (videoRef.current) {
+        videoRef.current.playbackRate = speed;
+        setPlaybackSpeed(speed);
+        setShowSpeedMenu(false);
+      }
+    }, []);
+
     // Expose methods via ref
     useImperativeHandle(ref, () => ({
       play: () => videoRef.current?.play(),
@@ -68,6 +82,7 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
       getCurrentTime: () => videoRef.current?.currentTime || 0,
       getDuration: () => videoRef.current?.duration || 0,
       togglePiP,
+      setPlaybackSpeed: changePlaybackSpeed,
     }));
 
     // Format time as MM:SS or HH:MM:SS
@@ -434,6 +449,41 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
               </div>
 
               <div className="flex items-center gap-2">
+                {/* Playback Speed */}
+                <div className="relative">
+                  <button
+                    onClick={() => setShowSpeedMenu(!showSpeedMenu)}
+                    className={`p-2 rounded-full hover:bg-white/20 transition-colors flex items-center gap-1 ${playbackSpeed !== 1 ? 'bg-primary/50' : ''}`}
+                    title="Playback Speed"
+                  >
+                    <Gauge className="w-4 h-4 text-white" />
+                    <span className="text-xs text-white font-medium">{playbackSpeed}x</span>
+                  </button>
+                  
+                  <AnimatePresence>
+                    {showSpeedMenu && (
+                      <motion.div
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: 10 }}
+                        className="absolute bottom-full right-0 mb-2 bg-black/90 backdrop-blur-sm rounded-lg border border-white/20 overflow-hidden"
+                      >
+                        {PLAYBACK_SPEEDS.map((speed) => (
+                          <button
+                            key={speed}
+                            onClick={() => changePlaybackSpeed(speed)}
+                            className={`block w-full px-4 py-2 text-sm text-left hover:bg-white/20 transition-colors ${
+                              playbackSpeed === speed ? 'bg-primary text-primary-foreground' : 'text-white'
+                            }`}
+                          >
+                            {speed}x
+                          </button>
+                        ))}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+
                 {/* Picture-in-Picture */}
                 {document.pictureInPictureEnabled && (
                   <button
