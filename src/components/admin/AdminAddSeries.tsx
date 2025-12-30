@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Search, Loader2, Tv, Check, Film, Info } from "lucide-react";
+import { Search, Loader2, Tv, Check, Film, Info, Save, Upload } from "lucide-react";
 import { ref, push, set, get } from "firebase/database";
 import { database } from "@/lib/firebase";
 import { supabase } from "@/integrations/supabase/client";
@@ -24,6 +24,7 @@ import {
 
 interface EpisodeWithUrl extends TMDBEpisode {
   streamUrl: string;
+  saved?: boolean;
 }
 
 const AdminAddSeries = () => {
@@ -48,6 +49,8 @@ const AdminAddSeries = () => {
   const [featured, setFeatured] = useState(false);
   const [trending, setTrending] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [savingEpisode, setSavingEpisode] = useState<number | null>(null);
+  const [savingWithoutLinks, setSavingWithoutLinks] = useState(false);
 
   // Send push notification to all users
   const sendPushToAllUsers = async (title: string, body: string, imageUrl?: string, seriesId?: string) => {
@@ -178,7 +181,174 @@ const AdminAddSeries = () => {
   };
 
   const validateUrls = () => {
-    return episodes.every(ep => ep.streamUrl.trim() !== "");
+    return episodes.every(ep => ep.streamUrl.trim() !== "" || ep.saved);
+  };
+
+  // Save a single episode
+  const handleSaveEpisode = async (episode: EpisodeWithUrl) => {
+    if (!selectedShow || selectedSeasonNumber === null) return;
+    if (!episode.streamUrl.trim()) {
+      toast({ title: "Please enter a streaming URL first", variant: "destructive" });
+      return;
+    }
+
+    setSavingEpisode(episode.episode_number);
+    try {
+      // Check if series already exists in Firebase
+      const moviesRef = ref(database, "movies");
+      const snapshot = await get(moviesRef);
+      let seriesKey: string | null = null;
+      
+      if (snapshot.exists()) {
+        const movies = snapshot.val();
+        for (const [key, movie] of Object.entries(movies as Record<string, any>)) {
+          if (movie.tmdbId === selectedShow.id && movie.isSeries) {
+            seriesKey = key;
+            break;
+          }
+        }
+      }
+
+      const seasonKey = `season_${selectedSeasonNumber}`;
+      const epKey = `episode_${episode.episode_number}`;
+      const episodeData = {
+        title: episode.name,
+        streamUrl: episode.streamUrl,
+        backdrop: getImageUrl(episode.still_path, "w780"),
+        overview: episode.overview
+      };
+
+      if (seriesKey) {
+        // Update existing series with new episode
+        const episodeRef = ref(database, `movies/${seriesKey}/episodes/${seasonKey}/${epKey}`);
+        await set(episodeRef, episodeData);
+      } else {
+        // Create new series with this episode
+        const newSeriesRef = push(moviesRef);
+        seriesKey = newSeriesRef.key;
+        
+        await set(newSeriesRef, {
+          title: selectedShow.name,
+          description: selectedShow.overview,
+          year: selectedShow.first_air_date?.substring(0, 4) || "",
+          genre,
+          rating: "★★★★☆",
+          vj,
+          poster: getImageUrl(selectedShow.poster_path, "w500"),
+          backdrop: getImageUrl(selectedShow.backdrop_path, "w1280"),
+          section,
+          featured,
+          trending,
+          isSeries: true,
+          tmdbId: selectedShow.id,
+          episodes: {
+            [seasonKey]: {
+              [epKey]: episodeData
+            }
+          },
+          views: 0,
+          uploadDate: Date.now(),
+          timestamp: Date.now(),
+        });
+      }
+
+      // Mark episode as saved
+      setEpisodes(prev => 
+        prev.map(ep => 
+          ep.episode_number === episode.episode_number 
+            ? { ...ep, saved: true }
+            : ep
+        )
+      );
+
+      toast({ title: `Episode ${episode.episode_number} saved!` });
+    } catch (error) {
+      toast({ title: "Failed to save episode", variant: "destructive" });
+    } finally {
+      setSavingEpisode(null);
+    }
+  };
+
+  // Save series without links (for updating later)
+  const handleSaveWithoutLinks = async () => {
+    if (!selectedShow || selectedSeasonNumber === null) return;
+
+    setSavingWithoutLinks(true);
+    try {
+      const moviesRef = ref(database, "movies");
+      
+      // Check if series already exists
+      const snapshot = await get(moviesRef);
+      let seriesExists = false;
+      
+      if (snapshot.exists()) {
+        const movies = snapshot.val();
+        for (const movie of Object.values(movies as Record<string, any>)) {
+          if (movie.tmdbId === selectedShow.id && movie.isSeries) {
+            seriesExists = true;
+            break;
+          }
+        }
+      }
+
+      if (seriesExists) {
+        toast({ title: "Series already exists! Add episodes individually.", variant: "destructive" });
+        setSavingWithoutLinks(false);
+        return;
+      }
+
+      const newSeriesRef = push(moviesRef);
+      const seasonKey = `season_${selectedSeasonNumber}`;
+      
+      // Create episodes structure with empty URLs
+      const episodesData: { [ep: string]: { title: string; streamUrl: string; backdrop: string; overview: string } } = {};
+      episodes.forEach(ep => {
+        const epKey = `episode_${ep.episode_number}`;
+        episodesData[epKey] = {
+          title: ep.name,
+          streamUrl: ep.streamUrl || "", // Empty or existing URL
+          backdrop: getImageUrl(ep.still_path, "w780"),
+          overview: ep.overview
+        };
+      });
+
+      await set(newSeriesRef, {
+        title: selectedShow.name,
+        description: selectedShow.overview,
+        year: selectedShow.first_air_date?.substring(0, 4) || "",
+        genre,
+        rating: "★★★★☆",
+        vj,
+        poster: getImageUrl(selectedShow.poster_path, "w500"),
+        backdrop: getImageUrl(selectedShow.backdrop_path, "w1280"),
+        section,
+        featured,
+        trending,
+        isSeries: true,
+        tmdbId: selectedShow.id,
+        episodes: { [seasonKey]: episodesData },
+        views: 0,
+        uploadDate: Date.now(),
+        timestamp: Date.now(),
+        incomplete: true, // Flag to indicate links need to be added
+      });
+
+      toast({ title: `Season ${selectedSeasonNumber} saved! You can add links later in Manage Series.` });
+      
+      // Reset form
+      setSelectedShow(null);
+      setSelectedSeasonNumber(null);
+      setEpisodes([]);
+      setVj("");
+      setGenre("");
+      setSection("popular");
+      setFeatured(false);
+      setTrending(false);
+    } catch (error) {
+      toast({ title: "Failed to save series", variant: "destructive" });
+    } finally {
+      setSavingWithoutLinks(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -501,7 +671,7 @@ const AdminAddSeries = () => {
                 {episodes.map((episode) => (
                   <div 
                     key={episode.episode_number} 
-                    className="bg-muted/50 rounded-lg overflow-hidden border border-border"
+                    className={`bg-muted/50 rounded-lg overflow-hidden border ${episode.saved ? 'border-green-500' : 'border-border'}`}
                   >
                     {/* Episode Thumbnail */}
                     <div className="relative aspect-video">
@@ -513,6 +683,11 @@ const AdminAddSeries = () => {
                       <div className="absolute top-2 left-2 bg-background/80 backdrop-blur-sm px-2 py-1 rounded text-xs font-bold text-foreground">
                         Episode {episode.episode_number}
                       </div>
+                      {episode.saved && (
+                        <div className="absolute top-2 right-2 bg-green-500 px-2 py-1 rounded text-xs font-bold text-white flex items-center gap-1">
+                          <Check className="w-3 h-3" /> Saved
+                        </div>
+                      )}
                     </div>
                     
                     {/* Episode Info */}
@@ -525,18 +700,36 @@ const AdminAddSeries = () => {
                       </p>
                       
                       {/* Stream URL Input */}
-                      <div>
-                        <label className="block text-xs font-medium text-primary mb-1">
-                          Streaming URL for Episode {episode.episode_number} *
+                      <div className="space-y-2">
+                        <label className="block text-xs font-medium text-primary">
+                          Streaming URL for Episode {episode.episode_number}
                         </label>
                         <input
                           type="url"
                           value={episode.streamUrl}
                           onChange={(e) => updateEpisodeUrl(episode.episode_number, e.target.value)}
                           placeholder="https://..."
-                          required
-                          className="w-full px-3 py-2 bg-background rounded-lg text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary border border-border"
+                          disabled={episode.saved}
+                          className={`w-full px-3 py-2 bg-background rounded-lg text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary border border-border ${episode.saved ? 'opacity-50' : ''}`}
                         />
+                        
+                        {/* Save Episode Button */}
+                        {!episode.saved && episode.streamUrl.trim() && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => handleSaveEpisode(episode)}
+                            disabled={savingEpisode === episode.episode_number}
+                            className="w-full"
+                          >
+                            {savingEpisode === episode.episode_number ? (
+                              <Loader2 className="w-3 h-3 animate-spin mr-1" />
+                            ) : (
+                              <Save className="w-3 h-3 mr-1" />
+                            )}
+                            Save Episode {episode.episode_number}
+                          </Button>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -545,12 +738,28 @@ const AdminAddSeries = () => {
             </div>
           )}
 
-          {/* Submit Button */}
+          {/* Submit Buttons */}
           {selectedSeasonNumber !== null && episodes.length > 0 && (
-            <Button type="submit" className="w-full" size="lg" disabled={saving}>
-              {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-              {saving ? "Saving..." : `Upload Season ${selectedSeasonNumber} (${episodes.length} Episodes)`}
-            </Button>
+            <div className="space-y-3">
+              {/* Save Without Links Button */}
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                size="lg"
+                onClick={handleSaveWithoutLinks}
+                disabled={savingWithoutLinks || saving}
+              >
+                {savingWithoutLinks ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Upload className="w-4 h-4 mr-2" />}
+                {savingWithoutLinks ? "Saving..." : "Save Without Links (Update Later)"}
+              </Button>
+              
+              {/* Upload All Button */}
+              <Button type="submit" className="w-full" size="lg" disabled={saving || savingWithoutLinks}>
+                {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+                {saving ? "Saving..." : `Upload All Episodes with Links (${episodes.filter(e => e.streamUrl.trim()).length}/${episodes.length})`}
+              </Button>
+            </div>
           )}
         </form>
       )}
