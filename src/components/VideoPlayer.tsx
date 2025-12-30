@@ -1,5 +1,5 @@
-import { useState, useRef, useEffect, forwardRef, useImperativeHandle } from "react";
-import { Play, Pause, Volume2, VolumeX, Maximize, Minimize, SkipBack, SkipForward, Settings, AlertCircle } from "lucide-react";
+import { useState, useRef, useEffect, forwardRef, useImperativeHandle, useCallback } from "react";
+import { Play, Pause, Volume2, VolumeX, Maximize, Minimize, SkipBack, SkipForward, PictureInPicture2, AlertCircle } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 
@@ -10,6 +10,7 @@ interface VideoPlayerProps {
   onError?: () => void;
   onTimeUpdate?: (currentTime: number, duration: number) => void;
   initialTime?: number;
+  autoPlay?: boolean;
 }
 
 export interface VideoPlayerRef {
@@ -18,10 +19,11 @@ export interface VideoPlayerRef {
   seek: (time: number) => void;
   getCurrentTime: () => number;
   getDuration: () => number;
+  togglePiP: () => void;
 }
 
 const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
-  ({ src, title, poster, onError, onTimeUpdate, initialTime = 0 }, ref) => {
+  ({ src, title, poster, onError, onTimeUpdate, initialTime = 0, autoPlay = false }, ref) => {
     const videoRef = useRef<HTMLVideoElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
     const progressRef = useRef<HTMLDivElement>(null);
@@ -29,6 +31,7 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
     const [isPlaying, setIsPlaying] = useState(false);
     const [isMuted, setIsMuted] = useState(false);
     const [isFullscreen, setIsFullscreen] = useState(false);
+    const [isPiP, setIsPiP] = useState(false);
     const [currentTime, setCurrentTime] = useState(0);
     const [duration, setDuration] = useState(0);
     const [buffered, setBuffered] = useState(0);
@@ -38,6 +41,22 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
     const [hasError, setHasError] = useState(false);
     
     const hideControlsTimeout = useRef<NodeJS.Timeout>();
+    const userInteracted = useRef(false);
+
+    // Toggle Picture-in-Picture
+    const togglePiP = useCallback(async () => {
+      if (!videoRef.current) return;
+      
+      try {
+        if (document.pictureInPictureElement) {
+          await document.exitPictureInPicture();
+        } else if (document.pictureInPictureEnabled) {
+          await videoRef.current.requestPictureInPicture();
+        }
+      } catch (err) {
+        console.error("PiP error:", err);
+      }
+    }, []);
 
     // Expose methods via ref
     useImperativeHandle(ref, () => ({
@@ -48,6 +67,7 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
       },
       getCurrentTime: () => videoRef.current?.currentTime || 0,
       getDuration: () => videoRef.current?.duration || 0,
+      togglePiP,
     }));
 
     // Format time as MM:SS or HH:MM:SS
@@ -88,8 +108,16 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
       const video = videoRef.current;
       if (!video) return;
 
-      const handlePlay = () => setIsPlaying(true);
-      const handlePause = () => setIsPlaying(false);
+      const handlePlay = () => {
+        userInteracted.current = true;
+        setIsPlaying(true);
+      };
+      const handlePause = () => {
+        // Only update if user has interacted - prevents auto-pause loop
+        if (userInteracted.current) {
+          setIsPlaying(false);
+        }
+      };
       const handleTimeUpdate = () => {
         setCurrentTime(video.currentTime);
         onTimeUpdate?.(video.currentTime, video.duration);
@@ -100,13 +128,24 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
           setBuffered(video.buffered.end(video.buffered.length - 1));
         }
       };
-      const handleLoadedData = () => setIsLoading(false);
+      const handleLoadedData = () => {
+        setIsLoading(false);
+        // Auto-play only if explicitly requested
+        if (autoPlay && video.paused) {
+          video.play().catch(() => {
+            // Auto-play blocked by browser, that's okay
+            setIsPlaying(false);
+          });
+        }
+      };
       const handleWaiting = () => setIsLoading(true);
       const handleCanPlay = () => setIsLoading(false);
       const handleError = () => {
         setHasError(true);
         onError?.();
       };
+      const handleEnterPiP = () => setIsPiP(true);
+      const handleLeavePiP = () => setIsPiP(false);
 
       video.addEventListener("play", handlePlay);
       video.addEventListener("pause", handlePause);
@@ -117,6 +156,8 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
       video.addEventListener("waiting", handleWaiting);
       video.addEventListener("canplay", handleCanPlay);
       video.addEventListener("error", handleError);
+      video.addEventListener("enterpictureinpicture", handleEnterPiP);
+      video.addEventListener("leavepictureinpicture", handleLeavePiP);
 
       return () => {
         video.removeEventListener("play", handlePlay);
@@ -128,8 +169,10 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
         video.removeEventListener("waiting", handleWaiting);
         video.removeEventListener("canplay", handleCanPlay);
         video.removeEventListener("error", handleError);
+        video.removeEventListener("enterpictureinpicture", handleEnterPiP);
+        video.removeEventListener("leavepictureinpicture", handleLeavePiP);
       };
-    }, [onError, onTimeUpdate]);
+    }, [onError, onTimeUpdate, autoPlay]);
 
     // Handle fullscreen changes
     useEffect(() => {
@@ -175,8 +218,9 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
     }, []);
 
     const togglePlay = () => {
+      userInteracted.current = true;
       if (videoRef.current?.paused) {
-        videoRef.current.play();
+        videoRef.current.play().catch(() => {});
       } else {
         videoRef.current?.pause();
       }
@@ -259,7 +303,6 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
           poster={poster}
           className="w-full h-full object-contain"
           playsInline
-          autoPlay
         />
 
         {/* Loading Spinner */}
@@ -391,6 +434,17 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
               </div>
 
               <div className="flex items-center gap-2">
+                {/* Picture-in-Picture */}
+                {document.pictureInPictureEnabled && (
+                  <button
+                    onClick={togglePiP}
+                    className={`p-2 rounded-full hover:bg-white/20 transition-colors ${isPiP ? 'bg-primary/50' : ''}`}
+                    title="Picture-in-Picture"
+                  >
+                    <PictureInPicture2 className="w-5 h-5 text-white" />
+                  </button>
+                )}
+                
                 {/* Fullscreen */}
                 <button
                   onClick={toggleFullscreen}
