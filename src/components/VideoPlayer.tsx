@@ -47,6 +47,11 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
     
     const hideControlsTimeout = useRef<NodeJS.Timeout>();
     const userInteracted = useRef(false);
+    const initialTimeApplied = useRef(false);
+
+    useEffect(() => {
+      initialTimeApplied.current = false;
+    }, [src]);
 
     // Toggle Picture-in-Picture
     const togglePiP = useCallback(async () => {
@@ -111,12 +116,35 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
       }
     };
 
-    // Set initial time
+    // Apply initial time ONCE per src (prevents constant seeking if parent keeps updating resume time)
     useEffect(() => {
-      if (videoRef.current && initialTime > 0) {
-        videoRef.current.currentTime = initialTime;
+      const video = videoRef.current;
+      if (!video) return;
+      if (initialTimeApplied.current) return;
+      if (!initialTime || initialTime <= 0) return;
+
+      const apply = () => {
+        const v = videoRef.current;
+        if (!v) return;
+        if (initialTimeApplied.current) return;
+        try {
+          v.currentTime = initialTime;
+          initialTimeApplied.current = true;
+        } catch {
+          // ignore
+        }
+      };
+
+      if (video.readyState >= 1) {
+        apply();
+      } else {
+        video.addEventListener("loadedmetadata", apply, { once: true });
       }
-    }, [initialTime]);
+
+      return () => {
+        video.removeEventListener("loadedmetadata", apply);
+      };
+    }, [initialTime, src]);
 
     // Handle video events
     useEffect(() => {
