@@ -287,6 +287,11 @@ const MovieDetails = () => {
       return;
     }
 
+    // Trigger Android advertisement bridge
+    if (typeof (window as any).Android?.sendData === "function") {
+      (window as any).Android.sendData("Advertisement");
+    }
+
     // Stop any currently playing video first
     if (videoRef.current) {
       videoRef.current.pause();

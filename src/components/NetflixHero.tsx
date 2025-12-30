@@ -234,7 +234,13 @@ const NetflixHero = ({ movies: inputMovies }: NetflixHeroProps) => {
               className="flex items-center gap-3 flex-wrap"
             >
               <Button 
-                onClick={() => navigate(`/movie/${currentMovie.id}`)}
+                onClick={() => {
+                  // Trigger Android advertisement bridge
+                  if (typeof (window as any).Android?.sendData === "function") {
+                    (window as any).Android.sendData("Advertisement");
+                  }
+                  navigate(`/movie/${currentMovie.id}`);
+                }}
                 size="lg"
                 className="gap-2 h-12 md:h-14 px-8 md:px-10 bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-base md:text-lg rounded-lg neon-glow"
               >
