@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { 
   LayoutDashboard, 
   Film, 
@@ -12,6 +12,7 @@ import {
   Settings,
   User,
   List,
+  LogOut,
 } from "lucide-react";
 import AdminAddMovie from "@/components/admin/AdminAddMovie";
 import AdminAddSeries from "@/components/admin/AdminAddSeries";
@@ -23,12 +24,47 @@ import AdminRequests from "@/components/admin/AdminRequests";
 import AdminUsers from "@/components/admin/AdminUsers";
 import AdminDashboard from "@/components/admin/AdminDashboard";
 import AdminSettings from "@/components/admin/AdminSettings";
+import AdminLogin from "@/components/admin/AdminLogin";
+import { Button } from "@/components/ui/button";
 
 type AdminSection = "dashboard" | "add-movie" | "add-series" | "manage-movies" | "manage-series" | "manage-vjs" | "requests" | "notifications" | "users" | "settings";
 
 const Admin = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<AdminSection>("dashboard");
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [checkingAuth, setCheckingAuth] = useState(true);
+
+  // Check if admin is already authenticated
+  useEffect(() => {
+    const authenticated = sessionStorage.getItem("adminAuthenticated") === "true";
+    setIsAuthenticated(authenticated);
+    setCheckingAuth(false);
+  }, []);
+
+  const handleLogin = () => {
+    setIsAuthenticated(true);
+  };
+
+  const handleLogout = () => {
+    sessionStorage.removeItem("adminAuthenticated");
+    sessionStorage.removeItem("adminLoginTime");
+    setIsAuthenticated(false);
+  };
+
+  // Show loading while checking auth
+  if (checkingAuth) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="animate-pulse text-muted-foreground">Loading...</div>
+      </div>
+    );
+  }
+
+  // Show login if not authenticated
+  if (!isAuthenticated) {
+    return <AdminLogin onLogin={handleLogin} />;
+  }
 
   const menuItems = [
     { id: "dashboard", icon: LayoutDashboard, label: "Dashboard" },
@@ -94,7 +130,7 @@ const Admin = () => {
           </button>
         </div>
 
-        <nav className="p-4 space-y-1">
+        <nav className="p-4 space-y-1 flex-1">
           {menuItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeSection === item.id;
@@ -117,8 +153,19 @@ const Admin = () => {
             );
           })}
         </nav>
-      </aside>
 
+        {/* Logout Button */}
+        <div className="p-4 border-t border-border">
+          <Button
+            variant="ghost"
+            onClick={handleLogout}
+            className="w-full justify-start gap-3 text-destructive hover:text-destructive hover:bg-destructive/10"
+          >
+            <LogOut className="w-5 h-5" />
+            <span className="font-medium">Logout</span>
+          </Button>
+        </div>
+      </aside>
       {/* Overlay */}
       {sidebarOpen && (
         <div 

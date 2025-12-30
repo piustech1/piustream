@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Search, Loader2 } from "lucide-react";
 import { ref, push, set, get } from "firebase/database";
 import { database } from "@/lib/firebase";
-import { searchMovies, searchTVShows, getImageUrl, TMDBMovie } from "@/lib/tmdb";
+import { searchMovies, searchTVShows, getMovieDetails, getTVShowDetails, getImageUrl, TMDBMovie } from "@/lib/tmdb";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
@@ -16,6 +16,7 @@ const AdminAddMovie = ({ isSeries }: AdminAddMovieProps) => {
   const [searchResults, setSearchResults] = useState<TMDBMovie[]>([]);
   const [searching, setSearching] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [loadingDetails, setLoadingDetails] = useState(false);
   const [formData, setFormData] = useState({
     title: "",
     description: "",
@@ -47,17 +48,44 @@ const AdminAddMovie = ({ isSeries }: AdminAddMovieProps) => {
     }
   };
 
-  const selectFromTMDB = (item: TMDBMovie) => {
-    setFormData({
-      ...formData,
-      title: item.title || item.name || "",
-      description: item.overview,
-      year: (item.release_date || item.first_air_date || "").substring(0, 4),
-      poster: getImageUrl(item.poster_path, "w500"),
-      backdrop: getImageUrl(item.backdrop_path, "w1280"),
-    });
+  const selectFromTMDB = async (item: TMDBMovie) => {
+    setLoadingDetails(true);
     setSearchResults([]);
     setSearchQuery("");
+    
+    try {
+      // Fetch full details to get genres
+      const details = isSeries 
+        ? await getTVShowDetails(item.id)
+        : await getMovieDetails(item.id);
+      
+      let genreString = "";
+      if (details?.genres && details.genres.length > 0) {
+        genreString = details.genres.map((g: { name: string }) => g.name).join(", ");
+      }
+
+      setFormData({
+        ...formData,
+        title: item.title || item.name || "",
+        description: item.overview,
+        year: (item.release_date || item.first_air_date || "").substring(0, 4),
+        genre: genreString,
+        poster: getImageUrl(item.poster_path, "w500"),
+        backdrop: getImageUrl(item.backdrop_path, "w1280"),
+      });
+    } catch (error) {
+      // Fallback without genres
+      setFormData({
+        ...formData,
+        title: item.title || item.name || "",
+        description: item.overview,
+        year: (item.release_date || item.first_air_date || "").substring(0, 4),
+        poster: getImageUrl(item.poster_path, "w500"),
+        backdrop: getImageUrl(item.backdrop_path, "w1280"),
+      });
+    } finally {
+      setLoadingDetails(false);
+    }
   };
 
   // Send push notifications to all users
