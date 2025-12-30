@@ -43,8 +43,24 @@ const MovieDetails = () => {
   const [selectedSeason, setSelectedSeason] = useState<string | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
   const videoPlayerRef = useRef<VideoPlayerRef>(null);
+  const lastProgressSaveRef = useRef(0);
+  const [initialPlaybackTime, setInitialPlaybackTime] = useState(0);
 
   const savedProgress = getProgress(id || "");
+
+  const getResumeTime = () => {
+    if (!savedProgress) return 0;
+
+    // For series, only resume if the saved episode matches the selected episode
+    if (selectedEpisode) {
+      const matchesEpisode =
+        savedProgress.episode?.season === selectedEpisode.season &&
+        savedProgress.episode?.episode === selectedEpisode.episodeKey;
+      return matchesEpisode ? savedProgress.currentTime || 0 : 0;
+    }
+
+    return savedProgress.currentTime || 0;
+  };
 
   // Set default season when movie loads
   useEffect(() => {
@@ -56,6 +72,12 @@ const MovieDetails = () => {
     }
   }, [movie, selectedSeason]);
 
+  // Keep initialPlaybackTime stable while playing (prevents constant seeking)
+  useEffect(() => {
+    if (isPlaying) return;
+    setInitialPlaybackTime(getResumeTime());
+  }, [id, isPlaying, selectedEpisode, savedProgress]);
+
   // Stop video when navigating away or selecting new content
   useEffect(() => {
     return () => {
@@ -65,10 +87,17 @@ const MovieDetails = () => {
     };
   }, [id]);
 
-  // Handle video time updates for saving progress
+  // Handle video time updates for saving progress (throttled to avoid feedback loop)
   const handleVideoTimeUpdate = (currentTime: number, duration: number) => {
     if (!movie || duration <= 0) return;
-    
+
+    const now = Date.now();
+    const nearEnd = duration - currentTime < 3;
+
+    // Save at most every 5s (but always allow near-end save)
+    if (!nearEnd && now - lastProgressSaveRef.current < 5000) return;
+    lastProgressSaveRef.current = now;
+
     saveProgress(
       movie.id,
       movie.title,
@@ -181,6 +210,8 @@ const MovieDetails = () => {
       videoPlayerRef.current.pause();
     }
     setIsPlaying(false);
+    lastProgressSaveRef.current = 0;
+    setInitialPlaybackTime(0);
 
     const episodeTitle = episode.title || `Episode ${episodeKey.replace("episode_", "")}`;
     setSelectedEpisode({
@@ -266,6 +297,9 @@ const MovieDetails = () => {
     if (videoPlayerRef.current) {
       videoPlayerRef.current.pause();
     }
+
+    lastProgressSaveRef.current = 0;
+    setInitialPlaybackTime(getResumeTime());
     setVideoError(false);
     setUseIframe(false);
     setIsPlaying(true);
@@ -307,7 +341,7 @@ const MovieDetails = () => {
                     poster={currentBackdrop}
                     onError={() => setVideoError(true)}
                     onTimeUpdate={handleVideoTimeUpdate}
-                    initialTime={savedProgress?.currentTime || 0}
+                    initialTime={initialPlaybackTime}
                   />
                   {videoError && (
                     <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80">
