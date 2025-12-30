@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Search, Loader2, Tv, Check, Film, Info } from "lucide-react";
-import { ref, push, set } from "firebase/database";
+import { ref, push, set, get } from "firebase/database";
 import { database } from "@/lib/firebase";
+import { supabase } from "@/integrations/supabase/client";
 import { 
   searchTVShows, 
   getTVShowDetails, 
@@ -47,6 +48,52 @@ const AdminAddSeries = () => {
   const [featured, setFeatured] = useState(false);
   const [trending, setTrending] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  // Send push notification to all users
+  const sendPushToAllUsers = async (title: string, body: string, imageUrl?: string, seriesId?: string) => {
+    try {
+      // Get all FCM tokens from Firebase
+      const tokensRef = ref(database, "fcmTokens");
+      const snapshot = await get(tokensRef);
+      
+      if (!snapshot.exists()) {
+        console.log("No FCM tokens found");
+        return;
+      }
+
+      const tokensData = snapshot.val();
+      const tokens: string[] = Object.values(tokensData).map((item: any) => item.token);
+      
+      if (tokens.length === 0) {
+        console.log("No tokens to send to");
+        return;
+      }
+
+      console.log(`Sending push to ${tokens.length} devices for new series`);
+
+      // Call edge function
+      const { data, error } = await supabase.functions.invoke("send-push-notification", {
+        body: {
+          tokens,
+          title,
+          body,
+          image: imageUrl || undefined,
+          data: {
+            movieId: seriesId || "",
+            link: seriesId ? `/movie/${seriesId}` : "/",
+          },
+        },
+      });
+
+      if (error) {
+        console.error("Push notification error:", error);
+      } else {
+        console.log("Push notification result:", data);
+      }
+    } catch (error) {
+      console.error("Error sending push notifications:", error);
+    }
+  };
 
   const handleSearch = async () => {
     if (!searchQuery.trim()) return;
@@ -198,7 +245,29 @@ const AdminAddSeries = () => {
         timestamp: Date.now(),
       });
 
-      toast({ title: `Season ${selectedSeasonNumber} added successfully!` });
+      const seriesId = newSeriesRef.key;
+
+      // Add notification to Firebase for in-app notifications
+      const notificationsRef = ref(database, "notifications");
+      await push(notificationsRef, {
+        title: `📺 New: ${selectedShow.name}`,
+        message: `${selectedShow.name} Season ${selectedSeasonNumber} is now available on MunoStream!`,
+        type: "new_series",
+        poster: getImageUrl(selectedShow.poster_path, "w500") || null,
+        movieId: seriesId,
+        timestamp: Date.now(),
+        read: false,
+      });
+
+      // Send push notifications to all registered devices
+      await sendPushToAllUsers(
+        `📺 New Series: ${selectedShow.name}`,
+        `${selectedShow.name} Season ${selectedSeasonNumber} is now streaming!`,
+        getImageUrl(selectedShow.poster_path, "w500"),
+        seriesId || undefined
+      );
+
+      toast({ title: `Season ${selectedSeasonNumber} added & users notified!` });
       
       // Reset form
       setSelectedShow(null);
