@@ -95,8 +95,13 @@ const Index = () => {
   const newReleases = getNewReleases();
   const series = getSeries();
 
-  // Use popular or all movies for hero if no featured
-  const heroMovies = featured.length > 0 ? featured : popular.slice(0, 5);
+  // Use new releases for hero, falling back to featured then popular
+  // This ensures the newest uploaded content always shows first
+  const heroMovies = newReleases.length > 0 
+    ? newReleases.slice(0, 10) 
+    : featured.length > 0 
+      ? featured 
+      : popular.slice(0, 5);
 
   return (
     <MainLayout>

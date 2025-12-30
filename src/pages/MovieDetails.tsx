@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import MainLayout from "@/components/MainLayout";
 import { Button } from "@/components/ui/button";
 import ContentRow from "@/components/ContentRow";
+import VideoPlayer, { VideoPlayerRef } from "@/components/VideoPlayer";
 import { useMovie, useMovies } from "@/hooks/useMovies";
 import { useContinueWatching } from "@/hooks/useContinueWatching";
 import { useDownloads } from "@/hooks/useDownloads";
@@ -41,7 +42,7 @@ const MovieDetails = () => {
   const [selectedEpisode, setSelectedEpisode] = useState<SelectedEpisode | null>(null);
   const [selectedSeason, setSelectedSeason] = useState<string | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
-  const videoRef = useRef<HTMLVideoElement>(null);
+  const videoPlayerRef = useRef<VideoPlayerRef>(null);
 
   const savedProgress = getProgress(id || "");
 
@@ -58,61 +59,31 @@ const MovieDetails = () => {
   // Stop video when navigating away or selecting new content
   useEffect(() => {
     return () => {
-      if (videoRef.current) {
-        videoRef.current.pause();
-        videoRef.current.src = "";
+      if (videoPlayerRef.current) {
+        videoPlayerRef.current.pause();
       }
     };
   }, [id]);
 
-  // Save progress periodically
-  useEffect(() => {
-    if (!isPlaying || !videoRef.current || !movie) return;
-
-    const video = videoRef.current;
+  // Handle video time updates for saving progress
+  const handleVideoTimeUpdate = (currentTime: number, duration: number) => {
+    if (!movie || duration <= 0) return;
     
-    const handleTimeUpdate = () => {
-      if (video.duration > 0) {
-        saveProgress(
-          movie.id,
-          movie.title,
-          movie.poster,
-          movie.backdrop,
-          video.currentTime,
-          video.duration,
-          movie.isSeries,
-          selectedEpisode ? {
-            season: selectedEpisode.season,
-            episode: selectedEpisode.episodeKey,
-            title: selectedEpisode.title
-          } : undefined
-        );
-      }
-    };
-
-    // Save every 10 seconds
-    const interval = setInterval(() => {
-      if (!video.paused) {
-        handleTimeUpdate();
-      }
-    }, 10000);
-
-    video.addEventListener("pause", handleTimeUpdate);
-    video.addEventListener("ended", handleTimeUpdate);
-
-    return () => {
-      clearInterval(interval);
-      video.removeEventListener("pause", handleTimeUpdate);
-      video.removeEventListener("ended", handleTimeUpdate);
-    };
-  }, [isPlaying, movie, saveProgress, selectedEpisode]);
-
-  // Resume from saved position
-  useEffect(() => {
-    if (isPlaying && videoRef.current && savedProgress) {
-      videoRef.current.currentTime = savedProgress.currentTime;
-    }
-  }, [isPlaying, savedProgress]);
+    saveProgress(
+      movie.id,
+      movie.title,
+      movie.poster,
+      movie.backdrop,
+      currentTime,
+      duration,
+      movie.isSeries,
+      selectedEpisode ? {
+        season: selectedEpisode.season,
+        episode: selectedEpisode.episodeKey,
+        title: selectedEpisode.title
+      } : undefined
+    );
+  };
 
   const handleShare = async () => {
     if (navigator.share) {
@@ -206,9 +177,8 @@ const MovieDetails = () => {
     episode: { title: string; streamUrl: string; backdrop?: string }
   ) => {
     // Stop current video if playing
-    if (videoRef.current) {
-      videoRef.current.pause();
-      videoRef.current.src = "";
+    if (videoPlayerRef.current) {
+      videoPlayerRef.current.pause();
     }
     setIsPlaying(false);
 
@@ -293,9 +263,8 @@ const MovieDetails = () => {
     }
 
     // Stop any currently playing video first
-    if (videoRef.current) {
-      videoRef.current.pause();
-      videoRef.current.src = "";
+    if (videoPlayerRef.current) {
+      videoPlayerRef.current.pause();
     }
     setVideoError(false);
     setUseIframe(false);
@@ -331,19 +300,15 @@ const MovieDetails = () => {
                 />
               ) : (
                 <>
-                  <video
-                    ref={videoRef}
-                    controls
-                    autoPlay
-                    playsInline
-                    className="w-full h-full"
-                    onError={() => {
-                      setVideoError(true);
-                    }}
-                  >
-                    <source src={proxiedStreamUrl} type="video/mp4" />
-                    Your browser does not support the video tag.
-                  </video>
+                  <VideoPlayer
+                    ref={videoPlayerRef}
+                    src={proxiedStreamUrl}
+                    title={selectedEpisode ? `${movie.title} - ${selectedEpisode.title}` : movie.title}
+                    poster={currentBackdrop}
+                    onError={() => setVideoError(true)}
+                    onTimeUpdate={handleVideoTimeUpdate}
+                    initialTime={savedProgress?.currentTime || 0}
+                  />
                   {videoError && (
                     <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80">
                       <AlertCircle className="w-12 h-12 text-destructive mb-4" />
