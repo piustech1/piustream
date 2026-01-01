@@ -11,6 +11,7 @@ interface VideoPlayerProps {
   onTimeUpdate?: (currentTime: number, duration: number) => void;
   initialTime?: number;
   autoPlay?: boolean;
+  startPlayingImmediately?: boolean;
 }
 
 export interface VideoPlayerRef {
@@ -26,7 +27,7 @@ export interface VideoPlayerRef {
 const PLAYBACK_SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
 const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
-  ({ src, title, poster, onError, onTimeUpdate, initialTime = 0, autoPlay = false }, ref) => {
+  ({ src, title, poster, onError, onTimeUpdate, initialTime = 0, autoPlay = false, startPlayingImmediately = false }, ref) => {
     const videoRef = useRef<HTMLVideoElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
     const progressRef = useRef<HTMLDivElement>(null);
@@ -48,9 +49,11 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
     const hideControlsTimeout = useRef<NodeJS.Timeout>();
     const userInteracted = useRef(false);
     const initialTimeApplied = useRef(false);
+    const autoPlayAttempted = useRef(false);
 
     useEffect(() => {
       initialTimeApplied.current = false;
+      autoPlayAttempted.current = false;
     }, [src]);
 
     // Toggle Picture-in-Picture
@@ -173,8 +176,10 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
       };
       const handleLoadedData = () => {
         setIsLoading(false);
-        // Auto-play only if explicitly requested
-        if (autoPlay && video.paused) {
+        // Auto-play if explicitly requested OR startPlayingImmediately is true
+        if ((autoPlay || startPlayingImmediately) && video.paused && !autoPlayAttempted.current) {
+          autoPlayAttempted.current = true;
+          userInteracted.current = true;
           video.play().catch(() => {
             // Auto-play blocked by browser, that's okay
             setIsPlaying(false);
@@ -215,7 +220,7 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
         video.removeEventListener("enterpictureinpicture", handleEnterPiP);
         video.removeEventListener("leavepictureinpicture", handleLeavePiP);
       };
-    }, [onError, onTimeUpdate, autoPlay]);
+    }, [onError, onTimeUpdate, autoPlay, startPlayingImmediately]);
 
     // Handle fullscreen changes
     useEffect(() => {
@@ -448,15 +453,15 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
                 </button>
 
                 {/* Volume */}
-                <div className="flex items-center gap-2 group/volume">
+                <div className="flex items-center gap-1">
                   <button
                     onClick={toggleMute}
-                    className="p-2 rounded-full hover:bg-white/20 transition-colors"
+                    className="p-2 rounded-full hover:bg-white/20 transition-colors min-w-[40px] flex items-center justify-center"
                   >
                     {isMuted || volume === 0 ? (
-                      <VolumeX className="w-5 h-5 text-white" />
+                      <VolumeX className="w-5 h-5 text-white flex-shrink-0" />
                     ) : (
-                      <Volume2 className="w-5 h-5 text-white" />
+                      <Volume2 className="w-5 h-5 text-white flex-shrink-0" />
                     )}
                   </button>
                   <input
@@ -466,7 +471,7 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
                     step="0.1"
                     value={isMuted ? 0 : volume}
                     onChange={handleVolumeChange}
-                    className="w-0 group-hover/volume:w-20 transition-all duration-200 h-1 bg-white/30 rounded-full appearance-none cursor-pointer accent-primary"
+                    className="w-16 sm:w-20 h-1 bg-white/30 rounded-full appearance-none cursor-pointer accent-primary"
                   />
                 </div>
 
@@ -526,12 +531,12 @@ const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(
                 {/* Fullscreen */}
                 <button
                   onClick={toggleFullscreen}
-                  className="p-2 rounded-full hover:bg-white/20 transition-colors"
+                  className="p-2 rounded-full hover:bg-white/20 transition-colors min-w-[40px] flex items-center justify-center"
                 >
                   {isFullscreen ? (
-                    <Minimize className="w-5 h-5 text-white" />
+                    <Minimize className="w-5 h-5 text-white flex-shrink-0" />
                   ) : (
-                    <Maximize className="w-5 h-5 text-white" />
+                    <Maximize className="w-5 h-5 text-white flex-shrink-0" />
                   )}
                 </button>
               </div>
