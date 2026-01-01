@@ -342,6 +342,7 @@ const MovieDetails = () => {
                     onError={() => setVideoError(true)}
                     onTimeUpdate={handleVideoTimeUpdate}
                     initialTime={initialPlaybackTime}
+                    startPlayingImmediately={true}
                   />
                   {videoError && (
                     <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80">
