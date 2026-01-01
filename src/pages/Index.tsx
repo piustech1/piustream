@@ -6,6 +6,7 @@ import ContentRow from "@/components/ContentRow";
 import ContinueWatchingRow from "@/components/ContinueWatchingRow";
 import GenreChips from "@/components/GenreChips";
 import WelcomeDialog from "@/components/WelcomeDialog";
+import PWAInstallPrompt from "@/components/PWAInstallPrompt";
 import { SkeletonHero, SkeletonRow } from "@/components/Skeletons";
 import { useMovies } from "@/hooks/useMovies";
 import { useAuth } from "@/contexts/AuthContext";
@@ -106,6 +107,7 @@ const Index = () => {
   return (
     <MainLayout>
       <WelcomeDialog />
+      <PWAInstallPrompt />
       <NetflixHero movies={heroMovies} />
       
       {/* Genre Chips */}
